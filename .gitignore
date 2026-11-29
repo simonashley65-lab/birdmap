@@ -1,0 +1,4 @@
+# private eBird key used by build_data.py
+.ebird-key
+.DS_Store
+__pycache__/
