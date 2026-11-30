@@ -23,30 +23,36 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <h1>Birdmap setup</h1>
-<p class="muted">Enter your eBird key, add the app to your home screen, then set up the two Safari bookmarks that refresh the BirdGuides layer and your year list from your phone.</p>
+<p class="muted">Enter your eBird key, add the app to your home screen, then set up the two bookmarks that bring in BirdGuides reports and your year and life lists. It works in any modern browser on a phone, tablet or computer.</p>
 
 <h2 id="you">1. Your details</h2>
 <p>Birdmap uses your own free eBird API key. Sign in at <a href="https://ebird.org/api/keygen" target="_blank" rel="noopener">ebird.org/api/keygen</a>, copy the key it shows, and paste it below. Your key and name are saved on this device only and are never sent anywhere except to eBird.</p>
 <form id="youform" class="step" style="grid-template-columns:1fr;gap:8px">
 <label>Your name <input id="yname" autocomplete="given-name" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
 <label>eBird API key <input id="ykey" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:13px var(--font-mono)"></label>
+<label>Home area: town or postcode <span class="muted">(optional; a town or the first half of a postcode is enough)</span> <input id="yplace" placeholder="e.g. Stroud or GL5" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
+<label>Show birds within <select id="ykm" style="padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option>50</option><option>75</option><option selected>100</option></select> km of home</label>
 <span><button type="submit" class="bm" style="border:0;cursor:pointer">Save and open Birdmap</button> <span id="ymsg" class="muted"></span></span>
 </form>
 <h2>2. Add to home screen</h2>
-<p>Open <a href="index.html">the app</a> in Safari, tap the Share button, then <b>Add to Home Screen</b>. It opens full-screen from then on, and eBird data loads live every time you open it.</p>
+<p>Open <a href="index.html">the app</a>, then:</p>
+<div class="step"><b>•</b><span><b>iPhone or iPad:</b> tap the Share button, then <b>Add to Home Screen</b>.</span></div>
+<div class="step"><b>•</b><span><b>Android:</b> in Chrome, tap the ⋮ menu, then <b>Add to Home screen</b> (or <b>Install app</b>).</span></div>
+<div class="step"><b>•</b><span><b>Computer:</b> just bookmark it, or use your browser's <b>Install</b> option if it has one.</span></div>
+<p>It opens full-screen from then on, and eBird data loads live every time you open it.</p>
 
 <h2>3. BirdGuides bookmarklet</h2>
 <p>eBird is live, but BirdGuides needs your logged-in session, so the app imports it from a BirdGuides page you have open. Set this up once:</p>
-<div class="step"><b>a</b><span>On the iPhone: copy the code in the box below, bookmark any page, then edit that bookmark and paste the code in as its address. Name it <code>bgx</code>. (On a Mac you can drag the button below straight onto the Favourites bar instead. Tapping the button here runs it on this page, which does nothing useful.)</span></div>
+<div class="step"><b>a</b><span><b>On a phone or tablet:</b> copy the code in the box below, bookmark any page, then edit that bookmark: name it <code>bgx</code> and paste the code in as its address (URL). <b>On a computer:</b> drag the button below onto your bookmarks bar. (Tapping the button on this page does nothing useful.)</span></div>
 <p><a class="bm" id="bmbg" href="#">Import BirdGuides → Birdmap</a> <button type="button" class="linkbtn" data-copy="bgcode">Copy code</button></p>
 <textarea id="bgcode" readonly></textarea>
 <div class="step"><b>b</b><span>Open <a href="https://www.birdguides.com/sightings/" target="_blank" rel="noopener">BirdGuides sightings</a>, set the last 7 days and results to 1000, and Search. Leave the location as Britain &amp; Ireland: one run feeds every stretch (Norfolk, Whitby–Spurn) and the <b>England &amp; Wales</b> view at once. Filtering to a county is fine too; it just feeds that stretch.</span></div>
-<div class="step"><b>c</b><span>Run the bookmark on that page. In <b>Safari</b>: open Bookmarks and tap <code>bgx</code>. In <b>Chrome</b>: tap the address bar, type <code>bgx</code>, and tap the bookmark in the suggestions. You'll land back in Birdmap with the new reports merged in. Reports from sites outside Norfolk and Yorkshire appear in the England &amp; Wales view (listed by site name; only sites the app has coordinates for are mapped).</span></div>
+<div class="step"><b>c</b><span>Run the bookmark on that page. The easiest way in most browsers is to tap the address bar, type <code>bgx</code>, and pick the bookmark from the suggestions. In Safari you can also open Bookmarks and tap it; on a computer, click it on the bookmarks bar. You'll land back in Birdmap with the new reports merged in. They feed your home area (if set), the Norfolk and Whitby–Spurn stretches, and the England &amp; Wales view. Only sites the app has coordinates for appear on the map.</span></div>
 
 <h2>4. Year list / life list bookmarklet</h2>
 <p>One bookmark does both. Open your <a href="https://ebird.org/lifelist/GB?time=year" target="_blank" rel="noopener">eBird year list</a> and run it to update "Still to see in 2026"; open your <a href="https://ebird.org/lifelist/GB" target="_blank" rel="noopener">UK life list</a> and run it to update the ★ lifer markers. It works out which page it's on.</p>
 <p><a class="bm" id="bmyl" href="#">Update year list → Birdmap</a> <button type="button" class="linkbtn" data-copy="ylcode">Copy code</button></p>
-<p class="muted">Save it as a bookmark named <code>ylx</code> the same way, and run it on either list page (Safari: Bookmarks → ylx; Chrome: type ylx in the address bar).</p>
+<p class="muted">Save it as a bookmark named <code>ylx</code> the same way, and run it on either list page in the same way (type <code>ylx</code> in the address bar and pick the bookmark).</p>
 <textarea id="ylcode" readonly></textarea>
 
 <h2>Notes</h2>
@@ -55,15 +61,35 @@ a{color:var(--accent)}
 <script>
 const APP=location.href.replace(/help\.html.*$/,'index.html');
 const bg=`javascript:(function(){var A=${JSON.stringify(APP)};var rs=[].map.call(document.querySelectorAll('div.sighting'),function(d){var a=d.querySelector('a[href*="/sightings/"]');var m=(a?a.getAttribute('href'):'').match(/\\/sightings\\/([^\\/]+)\\/(\\d+)/);if(!m)return null;var hd=d.querySelector('.sighting-header')||d;var sA=null,spA=null;[].forEach.call(hd.querySelectorAll('a'),function(x){var h=x.getAttribute('href')||'';if(/\\/sites\\/site\\//.test(h))sA=sA||x;else if(/species-guide|\\/sightings\\//.test(h)&&x.textContent.trim())spA=spA||x;});var txt=hd.textContent.replace(/\\s+/g,' ');var tm=txt.match(/(\\d\\d:\\d\\d)\\s*(\\d\\d\\/\\d\\d)/);var rest=txt.replace(tm?tm[0]:'','');var ob=rest.match(/(\\d\\d:\\d\\d)(?!\\s*\\d\\d\\/)/);var fl=(txt.match(/Mega|Negative News|Unconfirmed|Correction|Reported/)||[''])[0];var bd=d.querySelector('.sighting-body');var nt=bd?bd.textContent.replace(/View Sighting/g,'').replace(/\\s+/g,' ').trim():'';return{id:m[2],g:m[1],t:tm?tm[1]+' '+tm[2]:'',sp:spA?spA.textContent.trim():'',si:sA?sA.textContent.trim():'',o:ob?ob[1]:'',n:nt,f:fl}}).filter(function(r){return r&&r.id&&r.t});if(!rs.length){alert('No BirdGuides sightings found on this page');return;}location.href=A+'#bg='+encodeURIComponent(JSON.stringify({asOf:new Date().toISOString(),records:rs}));})();`;
-const yl=`javascript:(function(){var A=${JSON.stringify(APP)};var kind=/time=year/.test(location.search)?'yl':(/\\/lifelist\\//.test(location.pathname)?'ll':'');if(!kind){alert('Open your eBird year list or life list page first');return;}var t=document.body.innerText.split('\\n');var s=[];for(var i=0;i<t.length;i++){var x=t[i].trim();if(/^[A-Z][a-z]+ [a-z]+$/.test(x))s.push(x);}s=s.filter(function(v,i,a){return a.indexOf(v)===i});if(s.length<5){alert('No species found on this page');return;}location.href=A+'#'+kind+'='+encodeURIComponent(s.join('|'));})();`;
+const yl=`javascript:(function(){var A=${JSON.stringify(APP)};var kind=/time=year/.test(location.search)?'yl':(/\\/lifelist\\//.test(location.pathname)?'ll':'');if(!kind){alert('Open your eBird year list or life list page first');return;}var s=[].map.call(document.querySelectorAll('a[href*="/species/"]'),function(a){var m=(a.getAttribute('href')||'').match(/\\/species\\/([a-z0-9]+)/);return m?m[1]:null}).filter(function(v,i,a){return v&&a.indexOf(v)===i});if(s.length<5){alert('No species found on this page. Check you are signed in to eBird and the list has loaded, then try again.');return;}location.href=A+'#'+kind+'='+encodeURIComponent(s.join('|'));})();`;
 const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem('birdmap:'+k)||''; localStorage.setItem('birdmap:'+k,v); }catch(e){ return ''; } };
 const yname=document.getElementById('yname'), ykey=document.getElementById('ykey'), ymsg=document.getElementById('ymsg');
 yname.value=ls('name'); ykey.value=ls('ebirdkey');
+const yplace=document.getElementById('yplace'), ykm=document.getElementById('ykm');
+let home=null; try{ home=JSON.parse(ls('homearea')||'null'); }catch(e){}
+if(home){ yplace.value=home.typed||home.place; ykm.value=String(home.km); }
+// Looks the place up on postcodes.io (free UK postcode and place-name service)
+async function findPlace(q){
+  const pc=q.replace(/\s+/g,'').toUpperCase(), P='https://api.postcodes.io';
+  const j=async u=>{ const r=await fetch(u); return r.ok?r.json():null; };
+  if(/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(pc)){ const d=await j(P+'/postcodes/'+pc); if(d) return {place:d.result.admin_district||pc, lat:d.result.latitude, lon:d.result.longitude}; }
+  if(/^[A-Z]{1,2}\d[A-Z\d]?$/.test(pc)){ const d=await j(P+'/outcodes/'+pc); if(d) return {place:(d.result.admin_district||[])[0]||pc, lat:d.result.latitude, lon:d.result.longitude}; }
+  const d=await j(P+'/places?limit=5&q='+encodeURIComponent(q.trim()));
+  const hit=d&&d.result&&(d.result.find(x=>x.name_1.toLowerCase()===q.trim().toLowerCase())||d.result[0]);
+  return hit?{place:hit.name_1, lat:hit.latitude, lon:hit.longitude}:null;
+}
 if(!ykey.value) ymsg.textContent='Needed before Birdmap can load eBird sightings.';
 document.getElementById('youform').addEventListener('submit',async e=>{ e.preventDefault();
   const k=ykey.value.trim(); if(!k){ ymsg.textContent='Please paste your eBird key.'; return; }
   ymsg.textContent='Checking key…';
   try{ const r=await fetch('https://api.ebird.org/v2/ref/region/info/GB',{headers:{'X-eBirdApiToken':k}}); if(r.status===401||r.status===403){ ymsg.textContent='eBird did not accept that key. Check you copied all of it.'; return; } }catch(err){ /* offline: save anyway */ }
+  const q=yplace.value.trim(), km=+ykm.value;
+  if(!q){ try{ localStorage.removeItem('birdmap:homearea'); }catch(err){} }
+  else if(!home||home.typed!==q||home.km!==km){
+    ymsg.textContent='Finding '+q+'…'; let p=null; try{ p=await findPlace(q); }catch(err){}
+    if(!p){ ymsg.textContent='Could not find "'+q+'". Try a nearby town or the first half of your postcode.'; return; }
+    ls('homearea',JSON.stringify(Object.assign(p,{typed:q,km}))); ls('region','near');
+  }
   ls('name',yname.value.trim()); ls('ebirdkey',k); location.href='index.html'; });
 document.getElementById('bmbg').href=bg; document.getElementById('bgcode').value=bg;
 document.getElementById('bmyl').href=yl; document.getElementById('ylcode').value=yl;
