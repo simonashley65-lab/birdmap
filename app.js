@@ -26,8 +26,8 @@ function nearRegion(regions){
 // eBird observation feeds for a region entry: a region code like GB-ENG-NFK, or a circle {lat,lng,dist}
 const obsFeed=(rc,tail,params)=>typeof rc==='string'?ebird(`/data/obs/${rc}/recent${tail}`,params):ebird(`/data/obs/geo/recent${tail}`,Object.assign({},params,rc));
 const API = 'https://api.ebird.org/v2';
-const GRADES = ['Mega','Rare','Scarce','Local','Common','Unknown','Escape'];
-const GC = {Mega:'var(--mega)',Rare:'var(--rare)',Scarce:'var(--scarce)',Local:'var(--local)',Common:'var(--common)',Unknown:'var(--unknown)',Escape:'var(--escape)'};
+const GRADES = ['Mega','Rare','Scarce','Notable','Local','Common','Unknown','Escape'];
+const GC = {Mega:'var(--mega)',Rare:'var(--rare)',Scarce:'var(--scarce)',Local:'var(--local)',Common:'var(--common)',Notable:'var(--notable)',Unknown:'var(--unknown)',Escape:'var(--escape)'};
 const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function fmt(dt){ const d=new Date(dt); if(isNaN(d)) return dt||''; const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
@@ -179,8 +179,11 @@ function buildSpecies(){
     const name= sub ? k.split('|')[1] : ((TAX[code]&&TAX[code].n)||recs[0].name||code);
     // no BirdGuides grade: everyday eBird species count as Common; BirdGuides reports or eBird 'notable' birds stay Unknown (grey)
     // escapes (eBird reports marked as escapee, with nothing else for the species) are shown pink
-    const escape=recs.length&&recs.every(r=>r.src==='EB'&&r.exo==='X');
-    const rarity=escape?'Escape':(REG._grades[k]||REG._grades[code]||(recs.some(r=>r.src==='BG'||r.notable)?'Unknown':'Common'));
+    // (BirdGuides leaves escapes ungraded, so its reports of the same bird don't stop it being pink)
+    const graded=REG._grades[k]||REG._grades[code];
+    const eb=recs.filter(r=>r.src==='EB'), escape=!graded&&eb.length&&eb.every(r=>r.exo==='X');
+    // no BirdGuides grade: eBird 'notable' birds are black, other BirdGuides reports grey, everyday eBird birds Common
+    const rarity=escape?'Escape':(graded||(recs.some(r=>r.notable)?'Notable':recs.some(r=>r.src==='BG')?'Unknown':'Common'));
     const seen=YEAR.has(code);
     const lifer=LIFE.size>0 && !LIFE.has(code) && countable(code,recs);
     gradeOf[k]=rarity; nameOf[k]=name; seenOf[k]=seen; liferOf[k]=lifer;
