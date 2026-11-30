@@ -347,6 +347,7 @@ async function switchRegion(id){
   await loadLive(false); buildSpecies(); render();
 }
 async function boot(){
+  try{ $('appver').textContent=BIRDMAP_VERSION; }catch(e){}
   initMap(); wire();
   if(!API_KEY){ location.replace('help.html#you'); return; }
   // year and life lists come from each person's own ylx imports, stored on their device
