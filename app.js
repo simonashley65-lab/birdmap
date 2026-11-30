@@ -19,7 +19,7 @@ function nearRegion(regions){
   const {place,lat,lon}=NEAR, km=Math.min(NEAR.km,100), dLat=km/111.2, dLon=km/(111.2*Math.cos(lat*Math.PI/180));
   const recs=[], ids=new Set(), grades={}; let asOf='';
   regions.forEach(r=>{ Object.assign(grades,r.bg.grades); if(r.bg.asOf>asOf) asOf=r.bg.asOf; r.bg.records.forEach(x=>{ if(!ids.has(x.id)&&x.lat!=null&&distKm(lat,lon,x.lat,x.lon)<=km){ ids.add(x.id); recs.push(x); } }); });
-  return {id:'near', title:`Within ${km} km of ${place}`, h1:`${place} · ${km} km`, subtitle:`Bird news within ${km} km of ${place}`,
+  return {id:'near', title:`Within ${km} km of ${place}`, h1:`${place} · ${km} km`, subtitle:`Bird news within ${km} km of ${place}${NEAR.county?', '+NEAR.county:''}`,
     centre:[lat,lon], km, national:true, ebird:geoCircles(lat,lon,km), bbox:[lat-dLat,lat+dLat,lon-dLon,lon+dLon], exclude:'',
     home:[[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]], labels:[[place,lat,lon]], areas:[], land:[], islands:[], bgSites:{}, bg:{asOf,records:recs,grades}};
 }
@@ -115,8 +115,10 @@ function bgAsOf(){ let a=REG.bg.asOf; try{ const imp=JSON.parse(localStorage.get
 
 // BirdGuides: snapshot + any phone import, de-duplicated by sighting id
 function loadBG(){
-  const grades=Object.assign({},REG.bg.grades); let recs=REG.bg.records.slice();
+  // grades are BirdGuides' national rarity classes, so a grade known from any area applies everywhere
+  const grades={}; REGIONS.forEach(r=>Object.assign(grades,r.bg.grades)); Object.assign(grades,REG.bg.grades); let recs=REG.bg.records.slice();
   try{ const imp=JSON.parse(localStorage.getItem(lsKey()+':bg')||'null'); if(imp&&imp.records){ const ids=new Set(recs.map(r=>r.id)); imp.records.forEach(r=>{ if(!ids.has(r.id)){ ids.add(r.id); recs.push(r); } }); Object.assign(grades, imp.grades||{}); } }catch(e){}
+  REGIONS.forEach(r=>{ try{ const o=JSON.parse(localStorage.getItem('birdmap:'+r.id+':bg')||'null'); if(o&&o.grades) Object.keys(o.grades).forEach(k=>{ if(!grades[k]) grades[k]=o.grades[k]; }); }catch(e){} });
   REG._grades=grades;
   // back-fill coordinates for stored reports whose site has since been given a position (national view)
   const anySite=n=>{ for(const reg of REGIONS){ if(reg.bgSites&&reg.bgSites[n]) return reg.bgSites[n]; } return null; };

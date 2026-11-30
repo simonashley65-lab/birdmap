@@ -30,7 +30,7 @@ a{color:var(--accent)}
 <form id="youform" class="step" style="grid-template-columns:1fr;gap:8px">
 <label>Your name <input id="yname" autocomplete="given-name" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
 <label>eBird API key <input id="ykey" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:13px var(--font-mono)"></label>
-<label>Home area: town or postcode <span class="muted">(optional; a town or the first half of a postcode is enough)</span> <input id="yplace" placeholder="e.g. Stroud or GL5" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
+<label>Home area: town or postcode <span class="muted">(optional; a town or the first half of a postcode is enough)</span> <input id="yplace" placeholder="e.g. Stroud, Gloucestershire or GL5" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
 <label>Show birds within <select id="ykm" style="padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option>50</option><option>75</option><option selected>100</option></select> km of home</label>
 <span><button type="submit" class="bm" style="border:0;cursor:pointer">Save and open Birdmap</button> <span id="ymsg" class="muted"></span></span>
 </form>
@@ -74,9 +74,13 @@ async function findPlace(q){
   const j=async u=>{ const r=await fetch(u); return r.ok?r.json():null; };
   if(/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(pc)){ const d=await j(P+'/postcodes/'+pc); if(d) return {place:d.result.admin_district||pc, lat:d.result.latitude, lon:d.result.longitude}; }
   if(/^[A-Z]{1,2}\d[A-Z\d]?$/.test(pc)){ const d=await j(P+'/outcodes/'+pc); if(d) return {place:(d.result.admin_district||[])[0]||pc, lat:d.result.latitude, lon:d.result.longitude}; }
-  const d=await j(P+'/places?limit=5&q='+encodeURIComponent(q.trim()));
-  const hit=d&&d.result&&(d.result.find(x=>x.name_1.toLowerCase()===q.trim().toLowerCase())||d.result[0]);
-  return hit?{place:hit.name_1, lat:hit.latitude, lon:hit.longitude}:null;
+  // "Stroud" or "Stroud, Gloucestershire": exact name matches first, then towns before villages and hamlets
+  const [name,area]=q.split(',').map(x=>x.trim().toLowerCase());
+  const d=await j(P+'/places?limit=50&q='+encodeURIComponent(name));
+  const RANK=['City','Town','Other Settlement','Village','Suburban Area','Hamlet'];
+  const rank=x=>(x.name_1.toLowerCase()===name?0:100)+(area&&!((x.county_unitary||'')+' '+(x.district_borough||'')+' '+(x.region||'')).toLowerCase().includes(area)?50:0)+((RANK.indexOf(x.local_type)+1)||9);
+  const hit=d&&d.result&&d.result.length?d.result.slice().sort((a,b)=>rank(a)-rank(b))[0]:null;
+  return hit?{place:hit.name_1, county:hit.county_unitary||hit.region||'', lat:hit.latitude, lon:hit.longitude}:null;
 }
 if(!ykey.value) ymsg.textContent='Needed before Birdmap can load eBird sightings.';
 document.getElementById('youform').addEventListener('submit',async e=>{ e.preventDefault();
