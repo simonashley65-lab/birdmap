@@ -26,8 +26,8 @@ function nearRegion(regions){
 // eBird observation feeds for a region entry: a region code like GB-ENG-NFK, or a circle {lat,lng,dist}
 const obsFeed=(rc,tail,params)=>typeof rc==='string'?ebird(`/data/obs/${rc}/recent${tail}`,params):ebird(`/data/obs/geo/recent${tail}`,Object.assign({},params,rc));
 const API = 'https://api.ebird.org/v2';
-const GRADES = ['Mega','Rare','Scarce','Local','Common'];
-const GC = {Mega:'var(--mega)',Rare:'var(--rare)',Scarce:'var(--scarce)',Local:'var(--local)',Common:'var(--common)'};
+const GRADES = ['Mega','Rare','Scarce','Local','Common','Unknown','Escape'];
+const GC = {Mega:'var(--mega)',Rare:'var(--rare)',Scarce:'var(--scarce)',Local:'var(--local)',Common:'var(--common)',Unknown:'var(--unknown)',Escape:'var(--escape)'};
 const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function fmt(dt){ const d=new Date(dt); if(isNaN(d)) return dt||''; const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
@@ -87,7 +87,7 @@ async function loadLive(force){
     }
     const {recent,notable,at}=liveCache[ck];
     const seen={}; const out=[];
-    notable.map(ebToRec).concat(recent.map(ebToRec)).forEach(r=>{ if(!keep(r)) return; if(seen[r.id]) return; seen[r.id]=1; out.push(r); });
+    notable.map(o=>Object.assign(ebToRec(o),{notable:true})).concat(recent.map(ebToRec)).forEach(r=>{ if(!keep(r)) return; if(seen[r.id]) return; seen[r.id]=1; out.push(r); });
     // species for which we only hold the latest record (from /recent) need a per-species fetch before mapping
     await resolveCodes(out);
     ebRecords=out; nowMs=Math.max(Date.now(), ...out.map(r=>Date.parse(r.dt)).filter(Boolean));
@@ -140,14 +140,14 @@ function importBG(payload){
       const parts=(r.g||'').split('-'); const sci=(parts[0]+' '+(parts[1]||'')).toLowerCase(); let t=BYSCI[SCIFIX[sci]||sci]||TAX[SPFIX[(r.sp||'').toLowerCase()]]; if(!t){ if(!reg.national){ unknownSp[r.sp]=1; return; } t=TAX['x-'+r.g]||(TAX['x-'+r.g]={c:'x-'+r.g,n:r.sp,s:sci,o:99998,f:'Other',cat:'species'}); }
       const isSub=parts.length>2 && !/^(sp|type)$/.test(parts[2]); const key=t.c+(isSub?'|'+r.sp:'');
       const [tm,dm]=r.t.split(' '); const [dd,mm]=dm.split('/');
-      recs.push({id:r.id,key,name:r.sp,site:r.si,lat:sites[r.si][0],lon:sites[r.si][1],dt:`${yr}-${mm}-${dd}T${tm}`,obs:r.o||'',notes:r.n||'',flags:r.f||'',url:`https://www.birdguides.com/sightings/${r.g}/${r.id}/`});
+      recs.push({id:r.id,key,grade:r.r||'',name:r.sp,site:r.si,lat:sites[r.si][0],lon:sites[r.si][1],dt:`${yr}-${mm}-${dd}T${tm}`,obs:r.o||'',notes:r.n||'',flags:r.f||'',url:`https://www.birdguides.com/sightings/${r.g}/${r.id}/`});
     });
     if(reg.centre){ const keepNear=recs.filter(r=>r.lat!=null&&distKm(reg.centre[0],reg.centre[1],r.lat,r.lon)<=reg.km); recs.length=0; recs.push(...keepNear); }
     if(!recs.length){ result[reg.id]={added:0,matched:0}; return; }
     const k='birdmap:'+reg.id+':bg';
     let store={asOf:'',records:[],grades:{}};
     try{ store=Object.assign(store,JSON.parse(localStorage.getItem(k)||'{}')); }catch(e){}
-    const ids=new Set(store.records.map(r=>r.id)); let added=0; recs.forEach(r=>{ if(!ids.has(r.id)){ store.records.push(r); added++; } if(r.flags==='Mega') store.grades[r.key]='Mega'; });
+    const ids=new Set(store.records.map(r=>r.id)); let added=0; recs.forEach(r=>{ if(!ids.has(r.id)){ store.records.push(r); added++; } if(r.flags==='Mega') store.grades[r.key]='Mega'; else if(r.grade) store.grades[r.key]=r.grade; });
     const newest=recs.reduce((m,r)=>r.dt>m?r.dt:m,''); if(newest>(store.asOf||'')) store.asOf=newest;
     const cut=Date.now()-10*864e5; store.records=store.records.filter(r=>Date.parse(r.dt)>=cut);
     try{ localStorage.setItem(k,JSON.stringify(store)); }catch(e){ toast('Import too large to store'); }
@@ -177,7 +177,10 @@ function buildSpecies(){
   SPECIES=keys.map(k=>{ const code=k.split('|')[0]; const sub=k.includes('|'); const t=TAX[code]||{n:code,o:99999,f:'Other'};
     const recs=all.filter(r=>r.key===k);
     const name= sub ? k.split('|')[1] : ((TAX[code]&&TAX[code].n)||recs[0].name||code);
-    const rarity=REG._grades[k]||REG._grades[code]||'Common';
+    // no BirdGuides grade: everyday eBird species count as Common; BirdGuides reports or eBird 'notable' birds stay Unknown (grey)
+    // escapes (eBird reports marked as escapee, with nothing else for the species) are shown pink
+    const escape=recs.length&&recs.every(r=>r.src==='EB'&&r.exo==='X');
+    const rarity=escape?'Escape':(REG._grades[k]||REG._grades[code]||(recs.some(r=>r.src==='BG'||r.notable)?'Unknown':'Common'));
     const seen=YEAR.has(code);
     const lifer=LIFE.size>0 && !LIFE.has(code) && countable(code,recs);
     gradeOf[k]=rarity; nameOf[k]=name; seenOf[k]=seen; liferOf[k]=lifer;
@@ -219,7 +222,7 @@ function drawMarkers(recs, single){
   recs.forEach(r=>{ const k=r.lat.toFixed(4)+','+r.lon.toFixed(4); (g[k]=g[k]||{lat:r.lat,lon:r.lon,rs:[],sites:new Set()}).rs.push(r); g[k].sites.add(r.site); });
   Object.values(g).forEach(gr=>{
     gr.rs.sort((a,b)=>b.dt.localeCompare(a.dt));
-    const top=GRADES.find(G=>gr.rs.some(r=>gradeOf[r.key]===G))||'Common';
+    const top=GRADES.find(G=>gr.rs.some(r=>gradeOf[r.key]===G))||'Unknown';
     const n=single?gr.rs.length:new Set(gr.rs.map(r=>r.key)).size;
     const size=Math.max(22,Math.min(44,16+5*Math.sqrt(n)));
     const hasLifer=gr.rs.some(r=>liferOf[r.key]);

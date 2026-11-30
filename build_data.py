@@ -299,7 +299,7 @@ def build_birdguides(paths):
             recs.append({'id': r['id'], 'key': code + ('|' + r['sp'] if is_sub else ''), 'name': r['sp'],
                          'site': r['si'], 'lat': pos[0], 'lon': pos[1], 'dt': when(r['t']),
                          'obs': r.get('o') or '', 'notes': r.get('n') or '', 'flags': r.get('f') or '',
-                         'url': f"https://www.birdguides.com/sightings/{r['g']}/{r['id']}/"})
+                         'url': f"https://www.birdguides.com/sightings/{r['g']}/{r['id']}/", 'grade': r.get('r') or ''})
         bg = reg['bg']
         ids = {r['id'] for r in bg['records']}
         added = 0
@@ -310,9 +310,13 @@ def build_birdguides(paths):
                 added += 1
             if r['flags'] == 'Mega':
                 bg['grades'][r['key']] = 'Mega'
+            elif r.get('grade') in ('Rare', 'Scarce', 'Local', 'Common'):
+                bg['grades'][r['key']] = r['grade']
         newest = max([r['dt'] for r in recs] + [bg['asOf']])
         bg['asOf'] = newest
         cut = (dt.datetime.fromisoformat(newest) - dt.timedelta(days=10)).isoformat(timespec='minutes')
+        for r in bg['records']:
+            r.pop('grade', None)
         bg['records'] = sorted((r for r in bg['records'] if r['dt'] >= cut), key=lambda r: r['dt'], reverse=True)
         print(f"  {reg['h1']}: {added} new, {len(bg['records'])} in snapshot, up to {newest.replace('T', ' ')}")
     outside = len(raw) - len(matched_any)
