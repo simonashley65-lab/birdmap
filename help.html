@@ -32,18 +32,32 @@ a{color:var(--accent)}
 <label>eBird API key <input id="ykey" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:13px var(--font-mono)"></label>
 <label>Home area: town or postcode <span class="muted">(optional; a town or the first half of a postcode is enough)</span> <input id="yplace" placeholder="e.g. Stroud, Gloucestershire or GL5" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
 <label>Show birds within <select id="ykm" style="padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option>50</option><option>75</option><option selected>100</option></select> km of home</label>
-<label>Trip base: hotel or town, anywhere in the world <span class="muted">(optional; adds a "Trip" area around it, using eBird)</span> <input id="ytrip" placeholder="e.g. Riu Tikida Palmeraie" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><span style="display:block;margin-top:6px">Trip area: within <select id="ytkm" style="padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option selected>50</option><option>75</option><option>100</option></select> km</span>
-<span id="tripfound" class="muted" style="display:block;font-size:12px;margin-top:4px"></span></label>
 <span><button type="submit" class="bm" style="border:0;cursor:pointer">Save and open Birdmap</button> <span id="ymsg" class="muted"></span></span>
 </form>
-<h2>2. Add to home screen</h2>
+<h2 id="trips">2. Trips abroad</h2>
+<p>Add a hotel or town anywhere in the world and Birdmap makes an area around it, using eBird only. Switch between your UK areas and your trips with the <b>UK / Abroad</b> toggle in the app. Trips are saved on this device only. Remove a trip once you're home.</p>
+<div id="triplist"></div>
+<form id="tripform" class="step" style="grid-template-columns:1fr;gap:8px">
+<label>Hotel or town <input id="ytrip" placeholder="e.g. Riu Tikida Palmeraie" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
+<label>Show birds within <select id="ytkm" style="padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option selected>50</option><option>75</option><option>100</option></select> km</label>
+<span><button type="submit" class="bm" style="border:0;cursor:pointer">Add trip</button> <span id="tmsg" class="muted"></span></span>
+</form>
+<h3>Trip targets from eBird (optional)</h3>
+<p>eBird's <b>Targets</b> page shows how often each species is reported in a region in a given month, as a % of checklists. Bring that into Birdmap and the trip's list shows every target with its %, sorted most likely first, including ones not reported recently.</p>
+<div class="step"><b>a</b><span>Save this as a bookmark named <code>tgx</code>, the same way as the others below (copy the code into a bookmark's address, or drag the button to the bookmarks bar on a computer).</span></div>
+<p><a class="bm" id="bmtg" href="#">eBird targets → Birdmap</a> <button type="button" class="linkbtn" data-copy="tgcode">Copy code</button></p>
+<textarea id="tgcode" readonly></textarea>
+<div class="step"><b>b</b><span>Open <a href="https://ebird.org/targets" target="_blank" rel="noopener">eBird Targets</a> (signed in). Choose the trip's region (state or county), the month(s) you'll be there, and which list to compare with (World life list shows possible lifers). Wait for the list to load.</span></div>
+<div class="step"><b>c</b><span>Run <code>tgx</code> on that page. Birdmap opens on the trip with the targets added. With more than one trip, open the trip in Birdmap first, then go to eBird and run it.</span></div>
+
+<h2>3. Add to home screen</h2>
 <p>Open <a href="index.html">the app</a>, then:</p>
 <div class="step"><b>•</b><span><b>iPhone or iPad:</b> tap the Share button, then <b>Add to Home Screen</b>.</span></div>
 <div class="step"><b>•</b><span><b>Android:</b> in Chrome, tap the ⋮ menu, then <b>Add to Home screen</b> (or <b>Install app</b>).</span></div>
 <div class="step"><b>•</b><span><b>Computer:</b> just bookmark it, or use your browser's <b>Install</b> option if it has one.</span></div>
 <p>It opens full-screen from then on, and eBird data loads live every time you open it.</p>
 
-<h2>3. BirdGuides bookmarklet</h2>
+<h2>4. BirdGuides bookmarklet</h2>
 <p>eBird is live, but BirdGuides needs your logged-in session, so the app imports it from a BirdGuides page you have open. Set this up once:</p>
 <div class="step"><b>a</b><span><b>On a phone or tablet:</b> copy the code in the box below, bookmark any page, then edit that bookmark: name it <code>bgx</code> and paste the code in as its address (URL). <b>On a computer:</b> drag the button below onto your bookmarks bar. (Tapping the button on this page does nothing useful.)</span></div>
 <p><a class="bm" id="bmbg" href="#">Import BirdGuides → Birdmap</a> <button type="button" class="linkbtn" data-copy="bgcode">Copy code</button></p>
@@ -51,7 +65,7 @@ a{color:var(--accent)}
 <div class="step"><b>b</b><span>Open <a href="https://www.birdguides.com/sightings/" target="_blank" rel="noopener">BirdGuides sightings</a>, set the last 7 days and results to 1000, and Search. Leave the location as Britain &amp; Ireland: one run feeds every stretch (Norfolk, Whitby–Spurn) and the <b>England &amp; Wales</b> view at once. Filtering to a county is fine too; it just feeds that stretch.</span></div>
 <div class="step"><b>c</b><span>Run the bookmark on that page. The easiest way in most browsers is to tap the address bar, type <code>bgx</code>, and pick the bookmark from the suggestions. In Safari you can also open Bookmarks and tap it; on a computer, click it on the bookmarks bar. It takes a few seconds while it also fetches BirdGuides' rarity grades, then you'll land back in Birdmap with the new reports merged in and coloured by grade. They feed your home area (if set), the Norfolk and Whitby–Spurn stretches, and the England &amp; Wales view. Only sites the app has coordinates for appear on the map.</span></div>
 
-<h2>4. Year list / life list bookmarklet</h2>
+<h2>5. Year list / life list bookmarklet</h2>
 <p>One bookmark does both. Open your <a href="https://ebird.org/lifelist?time=year&r=GB" target="_blank" rel="noopener">eBird year list</a> and run it to update "Still to see in 2026"; open your <a href="https://ebird.org/lifelist?time=life&r=GB" target="_blank" rel="noopener">UK life list</a> and run it to update the ★ lifer markers. It works out which page it's on.</p>
 <p><a class="bm" id="bmyl" href="#">Update year list → Birdmap</a> <button type="button" class="linkbtn" data-copy="ylcode">Copy code</button></p>
 <p class="muted">Save it as a bookmark named <code>ylx</code> the same way, and run it on either list page in the same way (type <code>ylx</code> in the address bar and pick the bookmark).</p>
@@ -67,15 +81,13 @@ try{ document.getElementById('appver').textContent=BIRDMAP_VERSION; }catch(e){}
 const APP=location.href.replace(/help\.html.*$/,'index.html');
 const bg=`javascript:(function(){var A=${JSON.stringify(APP)};var rs=[].map.call(document.querySelectorAll('div.sighting'),function(d){var a=d.querySelector('a[href*="/sightings/"]');var m=(a?a.getAttribute('href'):'').match(/\\/sightings\\/([^\\/]+)\\/(\\d+)/);if(!m)return null;var hd=d.querySelector('.sighting-header')||d;var sA=null,spA=null;[].forEach.call(hd.querySelectorAll('a'),function(x){var h=x.getAttribute('href')||'';if(/\\/sites\\/site\\//.test(h))sA=sA||x;else if(/species-guide|\\/sightings\\//.test(h)&&x.textContent.trim())spA=spA||x;});var txt=hd.textContent.replace(/\\s+/g,' ');var tm=txt.match(/(\\d\\d:\\d\\d)\\s*(\\d\\d\\/\\d\\d)/);var rest=txt.replace(tm?tm[0]:'','');var ob=rest.match(/(\\d\\d:\\d\\d)(?!\\s*\\d\\d\\/)/);var fl=(txt.match(/Mega|Negative News|Unconfirmed|Correction|Reported/)||[''])[0];var bd=d.querySelector('.sighting-body');var nt=bd?bd.textContent.replace(/View Sighting/g,'').replace(/\\s+/g,' ').trim():'';return{id:m[2],g:m[1],t:tm?tm[1]+' '+tm[2]:'',sp:spA?spA.textContent.trim():'',si:sA?sA.textContent.trim():'',o:ob?ob[1]:'',n:nt,f:fl}}).filter(function(r){return r&&r.id&&r.t});if(!rs.length){alert('No BirdGuides sightings found on this page');return;}var go=function(){location.href=A+'#bg='+encodeURIComponent(JSON.stringify({asOf:new Date().toISOString(),records:rs}));};var L={4:'Rare',3:'Scarce',2:'Local',1:'Common'};var ids=function(h){var s={},re=/\\/sightings\\/[^\\/"]+\\/(\\d+)\\//g,m;while((m=re.exec(h)))s[m[1]]=1;return s;};document.title='Birdmap: grading '+rs.length+' reports…';Promise.all([4,3,2,1].map(function(lv){var u=new URL(location.href);u.searchParams.set('RarityId',lv);return fetch(u.href,{credentials:'include'}).then(function(r){return r.text();}).then(function(h){return [lv,ids(h)];});})).then(function(ls){rs.forEach(function(r){for(var i=0;i<ls.length;i++){if(ls[i][1][r.id]){r.r=L[ls[i][0]];break;}}});go();})['catch'](go);})();`;
 const yl=`javascript:(function(){var A=${JSON.stringify(APP)};var kind=/time=year/.test(location.search)?'yl':(/^\\/lifelist/.test(location.pathname)?'ll':'');if(!kind){alert('Open your eBird year list or life list page first');return;}var s=[].map.call(document.querySelectorAll('a[href*="/species/"]'),function(a){var m=(a.getAttribute('href')||'').match(/\\/species\\/([a-z0-9]+)/);return m?m[1]:null}).filter(function(v,i,a){return v&&a.indexOf(v)===i});if(s.length<5){alert('No species found on this page. Check you are signed in to eBird and the list has loaded, then try again.');return;}location.href=A+'#'+kind+'='+encodeURIComponent(s.join('|'));})();`;
+const tg=`javascript:(function(){var A=${JSON.stringify(APP)};if(!/^\\/targets/.test(location.pathname)){alert('Open an eBird Targets page first');return;}var q=new URLSearchParams(location.search);var L=[];[].forEach.call(document.querySelectorAll('.ResultsStats'),function(r){var a=r.querySelector('a[href*="/species/"]');if(!a)return;var m=(a.getAttribute('href')||'').match(/\\/species\\/([a-z0-9]+)/);if(!m)return;var s=a.querySelector('.sci');var n=[].filter.call(a.childNodes,function(x){return x!==s}).map(function(x){return x.textContent}).join(' ').replace(/\\s+/g,' ').trim();var p=parseFloat(((r.innerText||'').match(/([\\d.]+)%/)||[])[1]);L.push({c:m[1],n:n,p:isFinite(p)?p:0});});if(!L.length){alert('No target species found. Wait for the list to load, then try again.');return;}location.href=A+'#tg='+encodeURIComponent(JSON.stringify({region:q.get('region')||'',r1:q.get('r1')||'',bmo:+q.get('bmo')||0,emo:+q.get('emo')||0,list:L}));})();`;
 const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem('birdmap:'+k)||''; localStorage.setItem('birdmap:'+k,v); }catch(e){ return ''; } };
 const yname=document.getElementById('yname'), ykey=document.getElementById('ykey'), ymsg=document.getElementById('ymsg');
 yname.value=ls('name'); ykey.value=ls('ebirdkey');
 const yplace=document.getElementById('yplace'), ykm=document.getElementById('ykm');
 let home=null; try{ home=JSON.parse(ls('homearea')||'null'); }catch(e){}
 if(home){ yplace.value=home.typed||home.place; ykm.value=String(home.km); }
-const ytrip=document.getElementById('ytrip'); let trip=null; try{ trip=JSON.parse(ls('tripbase')||'null'); }catch(e){}
-const ytkm=document.getElementById('ytkm');
-if(trip){ ytrip.value=trip.typed||trip.name; ytkm.value=String(trip.km||50); document.getElementById('tripfound').textContent='Saved as: '+(trip.found||trip.name); }
 // Looks up any address worldwide on OpenStreetMap's free Nominatim service
 async function findAnywhere(q){ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q='+encodeURIComponent(q)); const d=r.ok?await r.json():[]; const a=d[0]&&d[0].address||{}; return d[0]?{name:q.split(',')[0].trim(), found:d[0].display_name, lat:+d[0].lat, lon:+d[0].lon, cc:(a.country_code||'').toLowerCase(), country:a.country||''}:null; }
 // Looks the place up on postcodes.io (free UK postcode and place-name service)
@@ -92,6 +104,30 @@ async function findPlace(q){
   const hit=d&&d.result&&d.result.length?d.result.slice().sort((a,b)=>rank(a)-rank(b))[0]:null;
   return hit?{place:hit.name_1, county:hit.county_unitary||hit.region||'', lat:hit.latitude, lon:hit.longitude}:null;
 }
+// ---- trips abroad (stored as birdmap:trips; the old single birdmap:tripbase is migrated) ----
+const ytrip=document.getElementById('ytrip'), ytkm=document.getElementById('ytkm'), tmsg=document.getElementById('tmsg');
+let trips=[]; try{ trips=JSON.parse(ls('trips')||'[]'); }catch(e){}
+try{ const o=JSON.parse(ls('tripbase')||'null'); if(o&&isFinite(o.lat)&&!trips.length){ trips=[Object.assign({id:'t1'},o)]; ls('trips',JSON.stringify(trips)); } }catch(e){}
+const MON=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function drawTrips(){ const el=document.getElementById('triplist');
+  if(!trips.length){ el.innerHTML='<p class="muted">No trips yet.</p>'; return; }
+  el.innerHTML=trips.map(t=>{ const tg=t.targets; const mo=tg&&tg.months&&tg.months[0]?' for '+MON[tg.months[0]]+(tg.months[1]&&tg.months[1]!==tg.months[0]?'–'+MON[tg.months[1]]:''):'';
+    return `<div class="step" style="grid-template-columns:1fr auto;align-items:center"><span><b>${esc(t.name)}</b>, ${t.km||50} km${t.country?' · '+esc(t.country):''}<br><span class="muted" style="font-size:12px">${esc(t.found||'')}${tg?'<br>'+tg.list.length+' eBird targets'+mo+(tg.region?' ('+esc(tg.region)+')':''):'<br>No eBird targets yet'}</span></span><span><a class="linkbtn" href="index.html" data-open="${t.id}">Open</a> <button type="button" class="linkbtn" data-del="${t.id}">Remove</button></span></div>`; }).join('');
+  el.querySelectorAll('[data-open]').forEach(a=>a.addEventListener('click',()=>{ ls('region','trip-'+a.dataset.open); }));
+  el.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='Tap again to remove'; setTimeout(()=>{ b.dataset.sure=''; b.textContent='Remove'; },4000); return; }
+    const id=b.dataset.del; trips=trips.filter(t=>t.id!==id); ls('trips',JSON.stringify(trips));
+    try{ localStorage.removeItem('birdmap:tripbase'); if(ls('region')==='trip-'+id) localStorage.removeItem('birdmap:region'); if(ls('region:abroad')==='trip-'+id) localStorage.removeItem('birdmap:region:abroad'); }catch(e){}
+    drawTrips(); }));
+}
+drawTrips();
+document.getElementById('tripform').addEventListener('submit',async e=>{ e.preventDefault();
+  const tq=ytrip.value.trim(); if(!tq){ tmsg.textContent='Type a hotel or town.'; return; }
+  tmsg.textContent='Finding '+tq+'…'; let t=null; try{ t=await findAnywhere(tq); }catch(err){}
+  if(!t){ tmsg.textContent='Could not find "'+tq+'". Try adding the street or town, e.g. "Riad X, Marrakech".'; return; }
+  t=Object.assign(t,{id:'t'+Date.now().toString(36),typed:tq,km:+ytkm.value}); trips.push(t); ls('trips',JSON.stringify(trips));
+  ls('region','trip-'+t.id); ytrip.value=''; tmsg.textContent='Added. It is now in the Abroad list in Birdmap.'; drawTrips(); });
 if(!ykey.value) ymsg.textContent='Needed before Birdmap can load eBird sightings.';
 document.getElementById('youform').addEventListener('submit',async e=>{ e.preventDefault();
   const k=ykey.value.trim(); if(!k){ ymsg.textContent='Please paste your eBird key.'; return; }
@@ -104,13 +140,9 @@ document.getElementById('youform').addEventListener('submit',async e=>{ e.preven
     if(!p){ ymsg.textContent='Could not find "'+q+'". Try a nearby town or the first half of your postcode.'; return; }
     ls('homearea',JSON.stringify(Object.assign(p,{typed:q,km}))); ls('region','near');
   }
-  const tq=ytrip.value.trim();
-  if(!tq){ try{ localStorage.removeItem('birdmap:tripbase'); }catch(err){} }
-  else if(!trip||trip.typed!==tq||trip.km!==+ytkm.value||!trip.cc){ ymsg.textContent='Finding '+tq+'…'; let t=null; try{ t=await findAnywhere(tq); }catch(err){}
-    if(!t){ ymsg.textContent='Could not find "'+tq+'". Try adding the street or town, e.g. "Riad X, Marrakech".'; return; }
-    ls('tripbase',JSON.stringify(Object.assign(t,{typed:tq,km:+ytkm.value}))); ls('region','trip'); }
   ls('name',yname.value.trim()); ls('ebirdkey',k); location.href='index.html'; });
 document.getElementById('bmbg').href=bg; document.getElementById('bgcode').value=bg;
+document.getElementById('bmtg').href=tg; document.getElementById('tgcode').value=tg;
 document.getElementById('bmyl').href=yl; document.getElementById('ylcode').value=yl;
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{ const ta=document.getElementById(b.dataset.copy); try{ await navigator.clipboard.writeText(ta.value); b.textContent='Copied'; }catch(e){ ta.focus(); ta.select(); b.textContent='Select all & copy'; } }));
 </script>

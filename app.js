@@ -7,10 +7,18 @@ const API_KEY = setting('ebirdkey');
 const USER = setting('name');
 // Optional home area from Setup: {place, lat, lon, km}
 const NEAR = (()=>{ try{ const h=JSON.parse(setting('homearea')||'null'); return h&&isFinite(h.lat)&&isFinite(h.lon)&&h.km>0?h:null; }catch(e){ return null; } })();
-// Optional trip base (hotel) from Setup, used by abroad areas it falls inside: {name, lat, lon}
-const TRIP = (()=>{ try{ const t=JSON.parse(setting('tripbase')||'null'); return t&&isFinite(t.lat)&&isFinite(t.lon)?t:null; }catch(e){ return null; } })();
-// The point distances are measured from: the trip base abroad, or home for the home area
-function base(){ if(REG.abroad&&TRIP){ const b=REG.bbox; if(TRIP.lat>=b[0]&&TRIP.lat<=b[1]&&TRIP.lon>=b[2]&&TRIP.lon<=b[3]) return {name:TRIP.name,lat:TRIP.lat,lon:TRIP.lon}; } if(REG.centre) return {name:REG.baseName||'home',lat:REG.centre[0],lon:REG.centre[1]}; return null; }
+// Trips from Setup, kept on this device: [{id, name, found, lat, lon, km, cc, country, targets}]
+function loadTrips(){ let t=[]; try{ t=JSON.parse(setting('trips')||'[]'); }catch(e){}
+  // older versions kept a single trip base
+  try{ const o=JSON.parse(setting('tripbase')||'null'); if(o&&isFinite(o.lat)&&!t.length){ t=[Object.assign({id:'t1'},o)]; localStorage.setItem('birdmap:trips',JSON.stringify(t)); } }catch(e){}
+  return t.filter(x=>x&&isFinite(x.lat)&&isFinite(x.lon)); }
+let TRIPS = loadTrips();
+function saveTrips(){ try{ localStorage.setItem('birdmap:trips',JSON.stringify(TRIPS)); }catch(e){ toast('Could not save trips on this device'); } }
+const tripOf=reg=>reg&&reg.trip?TRIPS.find(t=>'trip-'+t.id===reg.id):null;
+// The point distances are measured from: the hotel for a trip, or home for the home area
+function base(){ if(REG.centre) return {name:REG.baseName||'home',lat:REG.centre[0],lon:REG.centre[1]}; return null; }
+// eBird Targets (imported with tgx): % of checklists in the chosen months, for species not yet on your list
+const TGRADE=p=>p>=25?'Common':p>=10?'Local':p>=3?'Scarce':'Rare';
 function distKm(a,b,c,d){ const R=6371, r=Math.PI/180, x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 // eBird's map searches reach 50 km at most, so a wider circle is covered by seven overlapping 50 km circles
 function geoCircles(lat,lon,km){
@@ -20,12 +28,12 @@ function geoCircles(lat,lon,km){
   return out;
 }
 // A circular area: the home area from Setup, or a trip area around the trip base (anywhere in the world)
-function circleRegion(regions,{id,place,county,lat,lon,km,abroad,trip}){
+function circleRegion(regions,{id,place,county,lat,lon,km,abroad,trip,found}){
   km=Math.min(km||50,100); const dLat=km/111.2, dLon=km/(111.2*Math.cos(lat*Math.PI/180));
   const recs=[], ids=new Set(), grades={}; let asOf='';
   if(!abroad) regions.forEach(r=>{ Object.assign(grades,r.bg.grades); if(r.bg.asOf>asOf) asOf=r.bg.asOf; r.bg.records.forEach(x=>{ if(!ids.has(x.id)&&x.lat!=null&&distKm(lat,lon,x.lat,x.lon)<=km){ ids.add(x.id); recs.push(x); } }); });
   return {id, title:`${trip?'Trip: ':''}Within ${km} km of ${place}`, h1:`${trip?'Trip · ':''}${place} · ${km} km`, subtitle:`Bird news within ${km} km of ${place}${county?', '+county:''}`,
-    centre:[lat,lon], km, national:!abroad, abroad:!!abroad, trip:!!trip, baseName:trip?place:'home', ebird:geoCircles(lat,lon,km), bbox:[lat-dLat,lat+dLat,lon-dLon,lon+dLon], exclude:'',
+    centre:[lat,lon], km, national:!abroad, abroad:!!abroad, trip:!!trip, found:found||'', baseName:trip?place:'home', ebird:geoCircles(lat,lon,km), bbox:[lat-dLat,lat+dLat,lon-dLon,lon+dLon], exclude:'',
     home:[[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]], labels:[[place,lat,lon]], areas:[], land:[], islands:[], bgSites:{}, bg:{asOf,records:recs,grades}};
 }
 // eBird observation feeds for a region entry: a region code like GB-ENG-NFK, or a circle {lat,lng,dist}
@@ -41,11 +49,11 @@ const FAMNAME = {'Ducks, Geese, and Waterfowl':'Wildfowl','Pheasants, Grouse, an
 
 // ---------- state ----------
 let TAX={}, BYSCI={}, REGIONS=[], REG=null, YEAR=new Set(), YEAR_META={}, LIFE=new Set();
-let bgRecords=[], ebRecords=[], ebFull={}, SPECIES=[], order={}, gradeOf={}, nameOf={}, seenOf={}, liferOf={};
+let TG=null, bgRecords=[], ebRecords=[], ebFull={}, SPECIES=[], order={}, gradeOf={}, nameOf={}, seenOf={}, liferOf={};
 let nowMs=Date.now();
 const state={hours:36, src:'all', grades:new Set(GRADES), q:'', sel:null, seen:'all', view:'species', area:null, skipped:new Set()};
 const lsKey=()=>'birdmap:'+REG.id;
-function loadPrefs(){ if(REG.defaultSeen) state.seen=REG.defaultSeen; try{ const s=JSON.parse(localStorage.getItem(lsKey())||'{}'); if(s.hours===36||s.hours===168) state.hours=s.hours; if(s.src) state.src=s.src; if(['all','unseen','seen','lifer'].includes(s.seen)) state.seen=s.seen; state.skipped=new Set(JSON.parse(localStorage.getItem(lsKey()+':skip')||'[]')); }catch(e){} }
+function loadPrefs(){ if(REG.defaultSeen) state.seen=REG.defaultSeen; try{ const s=JSON.parse(localStorage.getItem(lsKey())||'{}'); if([36,168,720].includes(s.hours)) state.hours=s.hours; if(REG.abroad&&state.hours===36) state.hours=168; if(!REG.abroad&&state.hours===720) state.hours=168; if(s.src) state.src=s.src; if(['all','unseen','seen','lifer'].includes(s.seen)) state.seen=s.seen; state.skipped=new Set(JSON.parse(localStorage.getItem(lsKey()+':skip')||'[]')); }catch(e){} }
 function savePrefs(){ try{ localStorage.setItem(lsKey(),JSON.stringify({hours:state.hours,src:state.src,seen:state.seen})); localStorage.setItem(lsKey()+':skip',JSON.stringify([...state.skipped])); }catch(e){} }
 
 // ---------- data loading ----------
@@ -76,7 +84,7 @@ async function resolveCodes(recs){
 }
 function countable(code, recs){ const t=TAX[code]||{}; if(t.cat&&t.cat!=='species') return false; if(/\bsp\.?$| sp$|\/|hybrid|domestic|\(domestic/i.test(t.n||'')) return false; const eb=recs.filter(r=>r.src==='EB'); if(eb.length&&eb.every(r=>r.exo==='X'||r.exo==='P')) return false; return true; }
 function keep(r){ const ex=excludeRe(); return inBox(r.lat,r.lon) && !(ex&&ex.test(r.site)); }
-function backDays(){ return state.hours>48?7:2; }
+function backDays(){ return state.hours>200?30:state.hours>48?7:2; }
 let liveCache={};   // key: back -> {recent:[], notable:[]}
 async function loadLive(force){
   const back=backDays(); const ck=REG.id+':'+back;
@@ -168,6 +176,16 @@ function importBG(payload){
 }
 // ylx sends eBird species codes (from the list's species links); older copies of the bookmark sent scientific names
 function listCode(s){ s=(s||'').trim(); if(TAX[s]) return TAX[s].c; const t=BYSCI[s.toLowerCase()]; if(t) return t.c; return /^[a-z0-9]{4,10}$/.test(s)?s:null; }
+// eBird Targets page (tgx): attach to the trip on screen, or else the newest trip
+function importTargets(p){
+  const list=(p.list||[]).filter(x=>x&&x.c&&isFinite(x.p));
+  if(!list.length){ toast('No target species came through from eBird'); return; }
+  const t=tripOf(REG)||TRIPS[TRIPS.length-1];
+  if(!t){ toast('Add a trip in Setup first, then run tgx again',7000); return; }
+  t.targets={asOf:new Date().toISOString(), region:p.region||'', months:[p.bmo,p.emo], list}; saveTrips();
+  toast(`${list.length} eBird targets added to ${t.name}${p.region?' (from '+p.region+')':''}`,7000);
+  switchRegion('trip-'+t.id);
+}
 function importLife(scis){ const codes=new Set(LIFE); let n=0; scis.forEach(s=>{ const c=listCode(s); if(c&&!codes.has(c)){ codes.add(c); n++; } }); try{ localStorage.setItem('birdmap:lifelist',JSON.stringify({asOf:new Date().toISOString(),codes:[...codes]})); }catch(e){} LIFE=codes; toast(`UK life list updated: ${n} new, ${codes.size} total`,6000); }
 function importYear(scis){ const codes=new Set(YEAR); let n=0; scis.forEach(s=>{ const c=listCode(s); if(c&&!codes.has(c)){ codes.add(c); n++; } }); try{ localStorage.setItem('birdmap:yearlist',JSON.stringify({asOf:new Date().toISOString(),codes:[...codes]})); }catch(e){} YEAR=codes; toast(`Year list updated: ${n} new, ${codes.size} total`,6000); }
 
@@ -177,6 +195,7 @@ const isHybrid=r=>{ const t=TAX[(r.key||'').split('|')[0]]||{}; return t.cat==='
 const allRecords=()=>bgRecords.concat(ebRecords).filter(r=>!isHybrid(r));
 function buildSpecies(){
   const all=allRecords();
+  const trip=tripOf(REG); TG=trip&&trip.targets&&trip.targets.list?Object.fromEntries(trip.targets.list.map(x=>[x.c,x])):null;
   const keys=[...new Set(all.map(r=>r.key))];
   gradeOf={}; nameOf={}; seenOf={}; liferOf={};
   SPECIES=keys.map(k=>{ const code=k.split('|')[0]; const sub=k.includes('|'); const t=TAX[code]||{n:code,o:99999,f:'Other'};
@@ -190,11 +209,19 @@ function buildSpecies(){
     // no BirdGuides grade: eBird 'notable' birds are black, other BirdGuides reports grey, everyday eBird birds Common
     const rarity=escape?'Escape':(graded||(recs.some(r=>r.notable)?'Notable':recs.some(r=>r.src==='BG')?'Unknown':'Common'));
     // abroad, the UK year and life lists don't apply
-    const seen=!REG.abroad&&YEAR.has(code);
+    // abroad with eBird targets: a target is 'still to see' and coloured by how often it is recorded; anything else is already on your list
+    const tg=TG&&TG[code];
+    const seen=REG.abroad?(!!TG&&!tg):YEAR.has(code);
     const lifer=!REG.abroad&&LIFE.size>0 && !LIFE.has(code) && countable(code,recs);
-    gradeOf[k]=rarity; nameOf[k]=name; seenOf[k]=seen; liferOf[k]=lifer;
-    return {key:k, code, name, rarity, seen, lifer, o:(t.o||99999)+(sub?0.5:0), fam:FAMNAME[t.f]||t.f||'Other'};
-  }).sort((a,b)=>a.o-b.o);
+    const grade=tg&&!escape?TGRADE(tg.p):rarity;
+    gradeOf[k]=grade; nameOf[k]=name; seenOf[k]=seen; liferOf[k]=lifer;
+    return {key:k, code, name, rarity:grade, seen, lifer, pct:tg?tg.p:null, o:(t.o||99999)+(sub?0.5:0), fam:FAMNAME[t.f]||t.f||'Other'};
+  });
+  // targets not reported recently still appear, so you can see what to look for
+  if(TG) Object.values(TG).forEach(tg=>{ if(SPECIES.some(s=>s.code===tg.c)) return; const t=TAX[tg.c]||{};
+    gradeOf[tg.c]=TGRADE(tg.p); nameOf[tg.c]=tg.n; seenOf[tg.c]=false; liferOf[tg.c]=false;
+    SPECIES.push({key:tg.c, code:tg.c, name:tg.n, rarity:TGRADE(tg.p), seen:false, lifer:false, pct:tg.p, none:true, o:t.o||99999, fam:FAMNAME[t.f]||t.f||'Other'}); });
+  SPECIES.sort(TG?(a,b)=>((b.pct??-1)-(a.pct??-1))||(a.o-b.o):(a,b)=>a.o-b.o);
   order=Object.fromEntries(SPECIES.map((s,i)=>[s.key,i]));
 }
 
@@ -222,7 +249,7 @@ function setRegionMap(){
   REG.labels.forEach(([n,la,lo])=>L.marker([la,lo],{icon:L.divIcon({className:'sitelabel',html:n,iconAnchor:[-6,-6]}),interactive:false,keyboard:false}).addTo(labels));
   HOME=L.latLngBounds(REG.home);
   const bs=base();
-  if(bs&&(REG.abroad||REG.trip)){ const m=L.marker([bs.lat,bs.lon],{icon:L.divIcon({className:'basemk',html:'🏨',iconSize:[26,26],iconAnchor:[13,13]}),keyboard:false}).bindTooltip(esc(TRIP.found||bs.name)).addTo(map); m._ring=true; landLayer.push(m); if(!REG.centre) HOME=L.latLngBounds([[bs.lat-.35,bs.lon-.45],[bs.lat+.35,bs.lon+.45]]); }
+  if(bs&&REG.trip){ const m=L.marker([bs.lat,bs.lon],{icon:L.divIcon({className:'basemk',html:'🏨',iconSize:[26,26],iconAnchor:[13,13]}),keyboard:false}).bindTooltip(esc(REG.found||bs.name)).addTo(map); m._ring=true; landLayer.push(m); }
   map.fitBounds(HOME);
 }
 let tilesOk=false;
@@ -252,18 +279,20 @@ function inWindow(r){ return (nowMs-Date.parse(r.dt))<=state.hours*3600e3; }
 function visible(r){ return inWindow(r) && (state.src==='all'||r.src===state.src); }
 function currentBySp(){ const by={}; allRecords().filter(visible).forEach(r=>{(by[r.key]=by[r.key]||[]).push(r);}); return by; }
 function seenOk(seen,lifer){ return state.seen==='all' || (state.seen==='lifer' ? !!lifer : (state.seen==='seen')===!!seen); }
-function shownSpecies(by){ const q=state.q.toLowerCase(); return SPECIES.filter(s=>by[s.key]&&state.grades.has(s.rarity)&&seenOk(s.seen,s.lifer)&&(!q||s.name.toLowerCase().includes(q))); }
+function shownSpecies(by){ const q=state.q.toLowerCase(); return SPECIES.filter(s=>(by[s.key]||s.none)&&state.grades.has(s.rarity)&&seenOk(s.seen,s.lifer)&&(!q||s.name.toLowerCase().includes(q))); }
+const TLABEL={Common:'25%+',Local:'10–25%',Scarce:'3–10%',Rare:'under 3%'};
 function render(){
+  document.querySelectorAll('#rar .pill').forEach(b=>{ b.lastChild.textContent=(TG&&TLABEL[b.dataset.g])||b.dataset.g; });
   const by=currentBySp(); const shown=shownSpecies(by);
   $('nsp').textContent=shown.length; $('tabcount').textContent='('+shown.length+')';
-  $('nrec').textContent=shown.reduce((a,s)=>a+by[s.key].length,0);
+  $('nrec').textContent=shown.reduce((a,s)=>a+(by[s.key]||[]).length,0);
   let html='',lastFam=null;
-  shown.forEach(s=>{ if(s.fam!==lastFam){ html+=`<div class="fam">${esc(s.fam)}</div>`; lastFam=s.fam; }
-    const rs=by[s.key].slice().sort((a,b)=>b.dt.localeCompare(a.dt)); const bg=rs.filter(r=>r.src==='BG').length, eb=rs.length-bg;
+  shown.forEach(s=>{ if(!TG&&s.fam!==lastFam){ html+=`<div class="fam">${esc(s.fam)}</div>`; lastFam=s.fam; }
+    const rs=(by[s.key]||[]).slice().sort((a,b)=>b.dt.localeCompare(a.dt)); const bg=rs.filter(r=>r.src==='BG').length, eb=rs.length-bg;
     html+=`<button class="sp" role="option" data-sp="${esc(s.key)}" aria-pressed="${state.sel===s.key}" style="--c:${GC[s.rarity]}" title="${s.rarity}">
-      <span class="dot"></span><span class="name ${s.rarity==='Mega'?'mega':''}">${s.lifer?'<span class="star" title="Would be a UK lifer">★</span>':''}${esc(s.name)}${s.seen?'<span class="tick" title="On your year list">2026</span>':''}</span>
-      <span class="meta">${bg?`<i>${bg}</i> BG`:''}${bg&&eb?' · ':''}${eb?`<i class="live">${eb}</i> eB`:''}</span>
-      <span class="last">last ${fmt(rs[0].dt)} · ${esc(rs[0].site.replace(/--.*$/,''))}</span></button>`; });
+      <span class="dot"></span><span class="name ${s.rarity==='Mega'?'mega':''}">${s.lifer?'<span class="star" title="Would be a UK lifer">★</span>':''}${esc(s.name)}${s.seen?(REG.abroad?'<span class="tick" title="Not on your eBird targets list, so you have already seen it">seen</span>':'<span class="tick" title="On your year list">'+new Date().getFullYear()+'</span>'):''}</span>
+      <span class="meta">${s.pct!=null?`<b title="Share of eBird checklists in these months that record it">${s.pct<1?'&lt;1':Math.round(s.pct)}%</b> `:''}${bg?`<i>${bg}</i> BG`:''}${bg&&eb?' · ':''}${eb?`<i class="live">${eb}</i> eB`:''}</span>
+      <span class="last">${rs.length?`last ${fmt(rs[0].dt)} · ${esc(rs[0].site.replace(/--.*$/,''))}`:`not reported in the last ${backDays()} days`}</span></button>`; });
   $('list').innerHTML=html||'<div class="empty">Nothing matches these filters.</div>';
   const sites=state.view==='sites';
   $('list').hidden=sites; $('lh-species').hidden=sites; $('sites').hidden=!sites; $('lh-sites').hidden=!sites;
@@ -275,7 +304,7 @@ async function updateMap(by){
     if(!state.sel.includes('|') && !ebFull[state.sel+':'+backDays()] && REG.ebird.length){ $('prog').hidden=false; $('prog').textContent='Fetching all eBird locations…'; await ensureFull([state.sel]); $('prog').hidden=true; by=currentBySp(); }
     const rs=(by[state.sel]||[]).slice().sort((a,b)=>b.dt.localeCompare(a.dt));
     drawMarkers(rs,true); detail.hidden=false; const g=gradeOf[state.sel];
-    $('ddot').style.setProperty('--c',GC[g]); $('dgrade').style.setProperty('--c',GC[g]); $('dgrade').textContent=g+(liferOf[state.sel]?' · UK lifer':''); $('dname').textContent=(liferOf[state.sel]?'★ ':'')+nameOf[state.sel];
+    $('ddot').style.setProperty('--c',GC[g]); $('dgrade').style.setProperty('--c',GC[g]); $('dgrade').textContent=(TG&&TG[state.sel]?`${TG[state.sel].p<1?'under 1':Math.round(TG[state.sel].p)}% of checklists`:g)+(liferOf[state.sel]?' · UK lifer':''); $('dname').textContent=(liferOf[state.sel]?'★ ':'')+nameOf[state.sel];
     $('selnote').textContent=`${rs.length} record${rs.length===1?'':'s'} mapped`;
     const chip=$('selchip'); chip.hidden=false; chip.style.setProperty('--c',GC[g]); $('chipname').textContent=`${nameOf[state.sel]} · ${rs.length}`;
     $('recs').innerHTML=rs.length?rs.map(r=>`<div class="rec"><div><div class="when">${fmt(r.dt)}</div><div class="src">${r.src==='BG'?'BirdGuides':'eBird'}</div></div>
@@ -340,12 +369,17 @@ function wire(){
   $('rar').addEventListener('click',e=>{ const b=e.target.closest('.pill'); if(!b) return; const g=b.dataset.g; if(state.grades.has(g)) state.grades.delete(g); else state.grades.add(g); b.setAttribute('aria-pressed',state.grades.has(g)); render(); });
   $('q').addEventListener('input',e=>{ state.q=e.target.value.trim(); render(); });
   $('refreshbtn').addEventListener('click',async()=>{ await loadLive(true); buildSpecies(); render(); toast('eBird refreshed'); });
-  $('region').addEventListener('change',e=>switchRegion(e.target.value));
+  $('region').addEventListener('change',e=>{ if(e.target.value==='__add'){ location.href='help.html#trips'; return; } switchRegion(e.target.value); });
+  $('mode').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const m=b.dataset.m; if((m==='abroad')===!!(REG&&REG.abroad)) return;
+    let id=null; try{ id=localStorage.getItem('birdmap:region:'+m); }catch(err){}
+    const list=REGIONS.filter(r=>!!r.abroad===(m==='abroad'));
+    if(!list.length){ location.href='help.html#trips'; return; }
+    switchRegion((list.find(r=>r.id===id)||list[0]).id); });
   window.addEventListener('hashchange',handleHash);
   document.addEventListener('visibilitychange',async()=>{ if(document.visibilityState==='visible' && liveCache[REG.id+':'+backDays()] && Date.now()-liveCache[REG.id+':'+backDays()].at>15*60e3){ await loadLive(true); buildSpecies(); render(); } });
 }
 function handleHash(){
-  const h=location.hash.slice(1); if(!h) return; const m=h.match(/^(bg|yl|ll|r)=(.*)$/s); if(!m) return;
+  const h=location.hash.slice(1); if(!h) return; const m=h.match(/^(bg|yl|ll|tg|r)=(.*)$/s); if(!m) return;
   history.replaceState(null,'',location.pathname+location.search);
   try{
     if(m[1]==='bg'){ const p=JSON.parse(decodeURIComponent(m[2])); const res=importBG(p);
@@ -354,11 +388,16 @@ function handleHash(){
       if(!cur && best && best.id!==REG.id){ switchRegion(best.id); } else { loadBG(); buildSpecies(); render(); } }
     else if(m[1]==='yl'){ importYear(decodeURIComponent(m[2]).split('|')); buildSpecies(); render(); }
     else if(m[1]==='ll'){ importLife(decodeURIComponent(m[2]).split('|')); buildSpecies(); render(); }
+    else if(m[1]==='tg'){ importTargets(JSON.parse(decodeURIComponent(m[2]))); }
     else if(m[1]==='r'){ switchRegion(m[2]); }
   }catch(e){ console.error(e); toast('Import failed: '+e.message,6000); }
 }
 async function switchRegion(id){
-  REG=REGIONS.find(r=>r.id===id)||REGIONS[0]; try{ localStorage.setItem('birdmap:region',REG.id); }catch(e){}
+  REG=REGIONS.find(r=>r.id===id)||REGIONS[0]; const mode=REG.abroad?'abroad':'uk'; try{ localStorage.setItem('birdmap:region',REG.id); localStorage.setItem('birdmap:region:'+mode,REG.id); }catch(e){}
+  // UK / Abroad: the area list shows only that side; abroad the time window is 7 or 30 days
+  [...$('mode').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+  $('region').innerHTML=REGIONS.filter(r=>!!r.abroad===!!REG.abroad).map(r=>`<option value="${r.id}">${esc(r.h1)}</option>`).join('')+(REG.abroad?'<option value="__add">+ Add or remove trips…</option>':'');
+  const wb=$('win').children; wb[0].dataset.h=REG.abroad?168:36; wb[0].textContent=REG.abroad?'Last 7 days':'Last 36 h'; wb[1].dataset.h=REG.abroad?720:168; wb[1].textContent=REG.abroad?'Last 30 days':'Last 7 days';
   $('region').value=REG.id; document.title=REG.title; $('h1text').textContent=REG.h1; $('subtitle').textContent=REG.subtitle+(REG.abroad?' · eBird':' · BirdGuides & eBird · checked against '+(USER?USER+'\'s':'your')+' '+new Date().getFullYear()+' UK year list');
   state.sel=null; state.area=null; loadPrefs(); segSync('win','h'); segSync('src','s'); segSync('seen','v');
   setRegionMap(); loadBG(); ebRecords=[]; buildSpecies(); render();
@@ -371,9 +410,8 @@ async function boot(){
   // year and life lists come from each person's own ylx imports, stored on their device
   const [tax,regions]=await Promise.all([getJSON('data/taxonomy.json'),getJSON('data/regions.json')]); const yl={asOf:'',year:new Date().getFullYear(),codes:[]}, ll={asOf:'',codes:[]};
   LIFE=new Set(ll.codes); try{ const o=JSON.parse(localStorage.getItem('birdmap:lifelist')||'null'); if(o&&o.asOf>ll.asOf) LIFE=new Set(o.codes); }catch(e){}
-  tax.forEach(t=>{ TAX[t.c]=t; BYSCI[t.s.toLowerCase()]=t; }); REGIONS=[].concat(NEAR?[circleRegion(regions,{id:'near',...NEAR})]:[], TRIP?[circleRegion(regions,{id:'trip',place:TRIP.name,county:TRIP.country||'',lat:TRIP.lat,lon:TRIP.lon,km:TRIP.km||50,abroad:TRIP.cc!=='gb',trip:true})]:[], regions); YEAR_META=yl; YEAR=new Set(yl.codes);
+  tax.forEach(t=>{ TAX[t.c]=t; BYSCI[t.s.toLowerCase()]=t; }); REGIONS=[].concat(NEAR?[circleRegion(regions,{id:'near',...NEAR})]:[], regions, TRIPS.map(t=>circleRegion(regions,{id:'trip-'+t.id,place:t.name,county:t.country||'',lat:t.lat,lon:t.lon,km:t.km||50,abroad:t.cc!=='gb',trip:true,found:t.found}))); YEAR_META=yl; YEAR=new Set(yl.codes);
   try{ const o=JSON.parse(localStorage.getItem('birdmap:yearlist')||'null'); if(o&&o.asOf>yl.asOf) YEAR=new Set(o.codes); }catch(e){}
-  $('region').innerHTML=REGIONS.map(r=>`<option value="${r.id}">${esc(r.h1)}</option>`).join('');
   let id=null; try{ id=localStorage.getItem('birdmap:region'); }catch(e){}
   const hm=location.hash.match(/^#r=(\w+)/); if(hm) id=hm[1];
   await switchRegion(id||REGIONS[0].id);
