@@ -49,7 +49,12 @@ const FAMNAME = {'Ducks, Geese, and Waterfowl':'Wildfowl','Pheasants, Grouse, an
 
 // ---------- state ----------
 let TAX={}, BYSCI={}, REGIONS=[], REG=null, YEAR=new Set(), YEAR_META={}, LIFE=new Set();
-let TG=null, bgRecords=[], ebRecords=[], ebFull={}, SPECIES=[], order={}, gradeOf={}, nameOf={}, seenOf={}, liferOf={};
+// world year and life lists (from ylx run on eBird's World lists) are used for trips abroad
+const wlist=k=>{ try{ const o=JSON.parse(localStorage.getItem(k)||'null'); return new Set(o&&o.codes||[]); }catch(e){ return new Set(); } };
+let WYEAR=wlist('birdmap:yearlist:world'), WLIFE=wlist('birdmap:lifelist:world');
+let TG=null, bgRecords=[], ebRecords=[], ebFull={}, SPECIES=[], order={}, gradeOf={}, nameOf={}, seenOf={}, liferOf={}, wliferOf={};
+// gold star: would be a world lifer; silver: a UK lifer you have seen abroad
+const starHTML=k=>liferOf[k]?`<span class="star ${wliferOf[k]?'gold':'silver'}" title="${wliferOf[k]?'World lifer':'UK lifer'}">★</span>`:'';
 let nowMs=Date.now();
 const state={hours:36, src:'all', grades:new Set(GRADES), q:'', sel:null, seen:'all', view:'species', area:null, skipped:new Set()};
 const lsKey=()=>'birdmap:'+REG.id;
@@ -186,6 +191,7 @@ function importTargets(p){
   toast(`${list.length} eBird targets added to ${t.name}${p.region?' (from '+p.region+')':''}`,7000);
   switchRegion('trip-'+t.id);
 }
+function importWorld(year,scis){ const k='birdmap:'+(year?'yearlist':'lifelist')+':world'; const codes=new Set(year?WYEAR:WLIFE); let n=0; scis.forEach(s=>{ const c=listCode(s); if(c&&!codes.has(c)){ codes.add(c); n++; } }); try{ localStorage.setItem(k,JSON.stringify({asOf:new Date().toISOString(),codes:[...codes]})); }catch(e){} if(year) WYEAR=codes; else WLIFE=codes; toast(`World ${year?'year':'life'} list updated: ${n} new, ${codes.size} total. Used for trips abroad.`,6000); }
 function importLife(scis){ const codes=new Set(LIFE); let n=0; scis.forEach(s=>{ const c=listCode(s); if(c&&!codes.has(c)){ codes.add(c); n++; } }); try{ localStorage.setItem('birdmap:lifelist',JSON.stringify({asOf:new Date().toISOString(),codes:[...codes]})); }catch(e){} LIFE=codes; toast(`UK life list updated: ${n} new, ${codes.size} total`,6000); }
 function importYear(scis){ const codes=new Set(YEAR); let n=0; scis.forEach(s=>{ const c=listCode(s); if(c&&!codes.has(c)){ codes.add(c); n++; } }); try{ localStorage.setItem('birdmap:yearlist',JSON.stringify({asOf:new Date().toISOString(),codes:[...codes]})); }catch(e){} YEAR=codes; toast(`Year list updated: ${n} new, ${codes.size} total`,6000); }
 
@@ -197,7 +203,7 @@ function buildSpecies(){
   const all=allRecords();
   const trip=tripOf(REG); TG=trip&&trip.targets&&trip.targets.list?Object.fromEntries(trip.targets.list.map(x=>[x.c,x])):null;
   const keys=[...new Set(all.map(r=>r.key))];
-  gradeOf={}; nameOf={}; seenOf={}; liferOf={};
+  gradeOf={}; nameOf={}; seenOf={}; liferOf={}; wliferOf={};
   SPECIES=keys.map(k=>{ const code=k.split('|')[0]; const sub=k.includes('|'); const t=TAX[code]||{n:code,o:99999,f:'Other'};
     const recs=all.filter(r=>r.key===k);
     const name= sub ? k.split('|')[1] : ((TAX[code]&&TAX[code].n)||recs[0].name||code);
@@ -209,18 +215,20 @@ function buildSpecies(){
     // no BirdGuides grade: eBird 'notable' birds are black, other BirdGuides reports grey, everyday eBird birds Common
     const rarity=escape?'Escape':(graded||(recs.some(r=>r.notable)?'Notable':recs.some(r=>r.src==='BG')?'Unknown':'Common'));
     // abroad, the UK year and life lists don't apply
-    // abroad with eBird targets: a target is 'still to see' and coloured by how often it is recorded; anything else is already on your list
+    // abroad, 'seen' and lifers come from your eBird World year and life lists instead; eBird targets colour birds by how often they are recorded
     const tg=TG&&TG[code];
-    const seen=REG.abroad?(!!TG&&!tg):YEAR.has(code);
-    const lifer=!REG.abroad&&LIFE.size>0 && !LIFE.has(code) && countable(code,recs);
-    const grade=tg&&!escape?TGRADE(tg.p):rarity;
-    gradeOf[k]=grade; nameOf[k]=name; seenOf[k]=seen; liferOf[k]=lifer;
+    const seen=REG.abroad?WYEAR.has(code):YEAR.has(code);
+    const ok=countable(code,recs), wl=ok&&WLIFE.size>0&&!WLIFE.has(code), ul=ok&&LIFE.size>0&&!LIFE.has(code);
+    const lifer=REG.abroad?wl:(ul||wl);
+    // abroad with eBird targets, only the targets' % bands are used: birds with no % are grey ('No %')
+    const grade=escape?'Escape':(tg?TGRADE(tg.p):(REG.abroad&&TG?'Unknown':rarity));
+    gradeOf[k]=grade; nameOf[k]=name; seenOf[k]=seen; liferOf[k]=lifer; wliferOf[k]=wl;
     return {key:k, code, name, rarity:grade, seen, lifer, pct:tg?tg.p:null, o:(t.o||99999)+(sub?0.5:0), fam:FAMNAME[t.f]||t.f||'Other'};
   });
   // targets not reported recently still appear, so you can see what to look for
   if(TG) Object.values(TG).forEach(tg=>{ if(SPECIES.some(s=>s.code===tg.c)) return; const t=TAX[tg.c]||{};
-    gradeOf[tg.c]=TGRADE(tg.p); nameOf[tg.c]=tg.n; seenOf[tg.c]=false; liferOf[tg.c]=false;
-    SPECIES.push({key:tg.c, code:tg.c, name:tg.n, rarity:TGRADE(tg.p), seen:false, lifer:false, pct:tg.p, none:true, o:t.o||99999, fam:FAMNAME[t.f]||t.f||'Other'}); });
+    gradeOf[tg.c]=TGRADE(tg.p); nameOf[tg.c]=tg.n; const sn=WYEAR.has(tg.c), lf=WLIFE.size>0&&!WLIFE.has(tg.c); seenOf[tg.c]=sn; liferOf[tg.c]=lf; wliferOf[tg.c]=lf;
+    SPECIES.push({key:tg.c, code:tg.c, name:tg.n, rarity:TGRADE(tg.p), seen:sn, lifer:lf, pct:tg.p, none:true, o:t.o||99999, fam:FAMNAME[t.f]||t.f||'Other'}); });
   SPECIES.sort(TG?(a,b)=>((b.pct??-1)-(a.pct??-1))||(a.o-b.o):(a,b)=>a.o-b.o);
   order=Object.fromEntries(SPECIES.map((s,i)=>[s.key,i]));
 }
@@ -269,7 +277,7 @@ function drawMarkers(recs, single){
     const m=L.marker([gr.lat,gr.lon],{icon}).addTo(markers); const siteName=[...gr.sites][0];
     m.bindPopup(()=>{ let h=`<div class="pp"><h3>${esc(siteName)}</h3>`;
       if(single){ gr.rs.forEach(r=>{ h+=`<div class="row"><div class="when">${fmt(r.dt)}${r.obs?' · seen '+esc(r.obs):''} · ${r.src==='BG'?'BirdGuides':'eBird'}${r.count?' · '+esc(r.count):''}</div>${r.notes?'<div>'+esc(r.notes)+'</div>':''}${r.flags?'<div class="when">'+esc(r.flags)+'</div>':''}</div>`; }); }
-      else { const by={}; gr.rs.forEach(r=>{(by[r.key]=by[r.key]||[]).push(r);}); Object.keys(by).sort((a,b)=>order[a]-order[b]).sort((a,b)=>GRADES.indexOf(gradeOf[a])-GRADES.indexOf(gradeOf[b])).forEach(k=>{ const rs=by[k]; h+=`<div class="row"><span class="sw" style="background:${GC[gradeOf[k]]}"></span><b>${liferOf[k]?'<span class="star">★</span>':''}${esc(nameOf[k])}</b> <span class="when">${rs.length} · last ${fmt(rs[0].dt)}</span></div>`; }); }
+      else { const by={}; gr.rs.forEach(r=>{(by[r.key]=by[r.key]||[]).push(r);}); Object.keys(by).sort((a,b)=>order[a]-order[b]).sort((a,b)=>GRADES.indexOf(gradeOf[a])-GRADES.indexOf(gradeOf[b])).forEach(k=>{ const rs=by[k]; h+=`<div class="row"><span class="sw" style="background:${GC[gradeOf[k]]}"></span><b>${starHTML(k)}${esc(nameOf[k])}</b> <span class="when">${rs.length} · last ${fmt(rs[0].dt)}</span></div>`; }); }
       return h+'</div>'; },{maxWidth:320});
   });
 }
@@ -280,9 +288,9 @@ function visible(r){ return inWindow(r) && (state.src==='all'||r.src===state.src
 function currentBySp(){ const by={}; allRecords().filter(visible).forEach(r=>{(by[r.key]=by[r.key]||[]).push(r);}); return by; }
 function seenOk(seen,lifer){ return state.seen==='all' || (state.seen==='lifer' ? !!lifer : (state.seen==='seen')===!!seen); }
 function shownSpecies(by){ const q=state.q.toLowerCase(); return SPECIES.filter(s=>(by[s.key]||s.none)&&state.grades.has(s.rarity)&&seenOk(s.seen,s.lifer)&&(!q||s.name.toLowerCase().includes(q))); }
-const TLABEL={Common:'25%+',Local:'10–25%',Scarce:'3–10%',Rare:'under 3%'};
+const TLABEL={Common:'25%+',Local:'10–25%',Scarce:'3–10%',Rare:'under 3%',Unknown:'No %',Escape:'Escape'};
 function render(){
-  document.querySelectorAll('#rar .pill').forEach(b=>{ b.lastChild.textContent=(TG&&TLABEL[b.dataset.g])||b.dataset.g; });
+  document.querySelectorAll('#rar .pill').forEach(b=>{ b.lastChild.textContent=(TG&&TLABEL[b.dataset.g])||b.dataset.g; b.hidden=!!TG&&!TLABEL[b.dataset.g]; });
   const by=currentBySp(); const shown=shownSpecies(by);
   $('nsp').textContent=shown.length; $('tabcount').textContent='('+shown.length+')';
   $('nrec').textContent=shown.reduce((a,s)=>a+(by[s.key]||[]).length,0);
@@ -290,7 +298,7 @@ function render(){
   shown.forEach(s=>{ if(!TG&&s.fam!==lastFam){ html+=`<div class="fam">${esc(s.fam)}</div>`; lastFam=s.fam; }
     const rs=(by[s.key]||[]).slice().sort((a,b)=>b.dt.localeCompare(a.dt)); const bg=rs.filter(r=>r.src==='BG').length, eb=rs.length-bg;
     html+=`<button class="sp" role="option" data-sp="${esc(s.key)}" aria-pressed="${state.sel===s.key}" style="--c:${GC[s.rarity]}" title="${s.rarity}">
-      <span class="dot"></span><span class="name ${s.rarity==='Mega'?'mega':''}">${s.lifer?'<span class="star" title="Would be a UK lifer">★</span>':''}${esc(s.name)}${s.seen?(REG.abroad?'<span class="tick" title="Not on your eBird targets list, so you have already seen it">seen</span>':'<span class="tick" title="On your year list">'+new Date().getFullYear()+'</span>'):''}</span>
+      <span class="dot"></span><span class="name ${s.rarity==='Mega'?'mega':''}">${starHTML(s.key)}${esc(s.name)}${s.seen?'<span class="tick" title="On your '+(REG.abroad?'world ':'')+'year list">'+new Date().getFullYear()+'</span>':''}</span>
       <span class="meta">${s.pct!=null?`<b title="Share of eBird checklists in these months that record it">${s.pct<1?'&lt;1':Math.round(s.pct)}%</b> `:''}${bg?`<i>${bg}</i> BG`:''}${bg&&eb?' · ':''}${eb?`<i class="live">${eb}</i> eB`:''}</span>
       <span class="last">${rs.length?`last ${fmt(rs[0].dt)} · ${esc(rs[0].site.replace(/--.*$/,''))}`:`not reported in the last ${backDays()} days`}</span></button>`; });
   $('list').innerHTML=html||'<div class="empty">Nothing matches these filters.</div>';
@@ -304,7 +312,7 @@ async function updateMap(by){
     if(!state.sel.includes('|') && !ebFull[state.sel+':'+backDays()] && REG.ebird.length){ $('prog').hidden=false; $('prog').textContent='Fetching all eBird locations…'; await ensureFull([state.sel]); $('prog').hidden=true; by=currentBySp(); }
     const rs=(by[state.sel]||[]).slice().sort((a,b)=>b.dt.localeCompare(a.dt));
     drawMarkers(rs,true); detail.hidden=false; const g=gradeOf[state.sel];
-    $('ddot').style.setProperty('--c',GC[g]); $('dgrade').style.setProperty('--c',GC[g]); $('dgrade').textContent=(TG&&TG[state.sel]?`${TG[state.sel].p<1?'under 1':Math.round(TG[state.sel].p)}% of checklists`:g)+(liferOf[state.sel]?' · UK lifer':''); $('dname').textContent=(liferOf[state.sel]?'★ ':'')+nameOf[state.sel];
+    $('ddot').style.setProperty('--c',GC[g]); $('dgrade').style.setProperty('--c',GC[g]); $('dgrade').textContent=(TG&&TG[state.sel]?`${TG[state.sel].p<1?'under 1':Math.round(TG[state.sel].p)}% of checklists`:g)+(liferOf[state.sel]?(wliferOf[state.sel]?' · World lifer':' · UK lifer'):''); $('dname').textContent=(liferOf[state.sel]?'★ ':'')+nameOf[state.sel];
     $('selnote').textContent=`${rs.length} record${rs.length===1?'':'s'} mapped`;
     const chip=$('selchip'); chip.hidden=false; chip.style.setProperty('--c',GC[g]); $('chipname').textContent=`${nameOf[state.sel]} · ${rs.length}`;
     $('recs').innerHTML=rs.length?rs.map(r=>`<div class="rec"><div><div class="when">${fmt(r.dt)}</div><div class="src">${r.src==='BG'?'BirdGuides':'eBird'}</div></div>
@@ -329,11 +337,11 @@ async function renderSites(shown,by){
   $('siteshint').textContent=state.seen==='unseen'?'Ranked by species you still need in this window':(state.seen==='seen'?'Ranked by species already on your list':'Ranked by species reported in this window');
   $('gapsbtn').hidden=state.seen==='unseen'; let rank=0;
   $('sites').innerHTML=rows.length?rows.map(A=>{ const sk=state.skipped.has(A.name); if(!sk) rank++;
-    const chips=A.keys.sort((x,y)=>(GRADES.indexOf(A.sp[x].g)-GRADES.indexOf(A.sp[y].g))||(A.sp[y].n-A.sp[x].n)).map(k=>`<span class="${Date.parse(A.sp[k].last)>=fresh?'fresh':''}" title="${A.sp[k].n} report${A.sp[k].n===1?'':'s'}, last ${fmt(A.sp[k].last)}"><span class="sw" style="background:${GC[A.sp[k].g]}"></span>${liferOf[k]?'<span class="star">★</span>':''}${esc(nameOf[k])}</span>`).join('');
+    const chips=A.keys.sort((x,y)=>(GRADES.indexOf(A.sp[x].g)-GRADES.indexOf(A.sp[y].g))||(A.sp[y].n-A.sp[x].n)).map(k=>`<span class="${Date.parse(A.sp[k].last)>=fresh?'fresh':''}" title="${A.sp[k].n} report${A.sp[k].n===1?'':'s'}, last ${fmt(A.sp[k].last)}"><span class="sw" style="background:${GC[A.sp[k].g]}"></span>${starHTML(k)}${esc(nameOf[k])}</span>`).join('');
     return `<button class="area ${sk?'skipped':''}" type="button" data-area="${esc(A.name)}" aria-pressed="${state.area===A.name}"><span class="rank">${sk?'–':rank}</span><span class="aname">${esc(A.name)}${A.km!=null?` <small class="muted">· ${A.km<10?A.km.toFixed(1):Math.round(A.km)} km</small>`:''}</span><span class="score"><b>${A.count}</b> species<br>${A.freshCount} in last 36 h</span><span class="chips">${chips}</span><span class="skip">${sk?'Skipped · <u data-unskip="1">include again</u>':'<u data-skip="1">Skip this site</u>'}</span></button>`; }).join(''):'<div class="empty">Nothing matches these filters.</div>';
   const detail=$('detail'); $('selchip').hidden=true; const sel=rows.find(r=>r.name===state.area);
   if(sel){ drawMarkers(sel.recs,false); detail.hidden=false; $('ddot').style.setProperty('--c','var(--accent)'); $('dgrade').style.setProperty('--c','var(--muted)'); $('dgrade').textContent=`${sel.count} species`; $('dname').textContent=sel.name;
-    $('recs').innerHTML=sel.keys.map(k=>`<div class="rec"><div><div class="when">${fmt(sel.sp[k].last)}</div><div class="src">${sel.sp[k].n} report${sel.sp[k].n===1?'':'s'}</div></div><div class="site"><span class="sw" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${GC[sel.sp[k].g]};margin-right:5px"></span><span class="sp-name">${liferOf[k]?'<span class="star">★</span>':''}${esc(nameOf[k])}</span></div></div>`).join('');
+    $('recs').innerHTML=sel.keys.map(k=>`<div class="rec"><div><div class="when">${fmt(sel.sp[k].last)}</div><div class="src">${sel.sp[k].n} report${sel.sp[k].n===1?'':'s'}</div></div><div class="site"><span class="sw" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${GC[sel.sp[k].g]};margin-right:5px"></span><span class="sp-name">${starHTML(k)}${esc(nameOf[k])}</span></div></div>`).join('');
     const pos=sel.recs.filter(hasPos); if(pos.length) map.fitBounds(L.latLngBounds(pos.map(r=>[r.lat,r.lon])).pad(.5),{maxZoom:13}); const chip=$('selchip'); chip.hidden=false; chip.style.setProperty('--c','var(--accent)'); $('chipname').textContent=`${sel.name} · ${sel.count}`; }
   else { drawMarkers([].concat(...rows.filter(A=>!state.skipped.has(A.name)).map(A=>A.recs)),false); detail.hidden=true; }
 }
@@ -379,13 +387,14 @@ function wire(){
   document.addEventListener('visibilitychange',async()=>{ if(document.visibilityState==='visible' && liveCache[REG.id+':'+backDays()] && Date.now()-liveCache[REG.id+':'+backDays()].at>15*60e3){ await loadLive(true); buildSpecies(); render(); } });
 }
 function handleHash(){
-  const h=location.hash.slice(1); if(!h) return; const m=h.match(/^(bg|yl|ll|tg|r)=(.*)$/s); if(!m) return;
+  const h=location.hash.slice(1); if(!h) return; const m=h.match(/^(bg|ylw|llw|yl|ll|tg|r)=(.*)$/s); if(!m) return;
   history.replaceState(null,'',location.pathname+location.search);
   try{
     if(m[1]==='bg'){ const p=JSON.parse(decodeURIComponent(m[2])); const res=importBG(p);
       // stay on the current stretch if it got reports; otherwise go to the stretch that did
       const cur=res[REG.id]&&res[REG.id].matched; const best=REGIONS.filter(r=>!r.national&&res[r.id]&&res[r.id].matched).sort((a,b)=>res[b.id].matched-res[a.id].matched)[0];
       if(!cur && best && best.id!==REG.id){ switchRegion(best.id); } else { loadBG(); buildSpecies(); render(); } }
+    else if(m[1]==='ylw'||m[1]==='llw'){ importWorld(m[1]==='ylw',decodeURIComponent(m[2]).split('|')); buildSpecies(); render(); }
     else if(m[1]==='yl'){ importYear(decodeURIComponent(m[2]).split('|')); buildSpecies(); render(); }
     else if(m[1]==='ll'){ importLife(decodeURIComponent(m[2]).split('|')); buildSpecies(); render(); }
     else if(m[1]==='tg'){ importTargets(JSON.parse(decodeURIComponent(m[2]))); }
@@ -399,7 +408,9 @@ async function switchRegion(id){
   $('region').innerHTML=REGIONS.filter(r=>!!r.abroad===!!REG.abroad).map(r=>`<option value="${r.id}">${esc(r.h1)}</option>`).join('')+(REG.abroad?'<option value="__add">+ Add or remove trips…</option>':'');
   const wb=$('win').children; wb[0].dataset.h=REG.abroad?168:36; wb[0].textContent=REG.abroad?'Last 7 days':'Last 36 h'; wb[1].dataset.h=REG.abroad?720:168; wb[1].textContent=REG.abroad?'Last 30 days':'Last 7 days';
   $('region').value=REG.id; document.title=REG.title; $('h1text').textContent=REG.h1; $('subtitle').textContent=REG.subtitle+(REG.abroad?' · eBird':' · BirdGuides & eBird · checked against '+(USER?USER+'\'s':'your')+' '+new Date().getFullYear()+' UK year list');
-  state.sel=null; state.area=null; loadPrefs(); segSync('win','h'); segSync('src','s'); segSync('seen','v');
+  const sb=$('seen').children, yr=new Date().getFullYear(); sb[1].textContent='Still to see in '+yr+(REG.abroad?' (world)':''); sb[2].textContent='Seen in '+yr+(REG.abroad?' (world)':''); sb[3].textContent=REG.abroad?'★ Lifers':'★ UK lifers';
+  if(REG.abroad&&!WYEAR.size&&!WLIFE.size) toast('Tip: run ylx on your eBird World year and life lists so trips know what you have seen',8000);
+  state.sel=null; state.area=null; loadPrefs(); if(REG.abroad) state.src='all'; $('src').parentElement.hidden=!!REG.abroad; segSync('win','h'); segSync('src','s'); segSync('seen','v');
   setRegionMap(); loadBG(); ebRecords=[]; buildSpecies(); render();
   await loadLive(false); buildSpecies(); render();
 }
@@ -413,7 +424,7 @@ async function boot(){
   tax.forEach(t=>{ TAX[t.c]=t; BYSCI[t.s.toLowerCase()]=t; }); REGIONS=[].concat(NEAR?[circleRegion(regions,{id:'near',...NEAR})]:[], regions, TRIPS.map(t=>circleRegion(regions,{id:'trip-'+t.id,place:t.name,county:t.country||'',lat:t.lat,lon:t.lon,km:t.km||50,abroad:t.cc!=='gb',trip:true,found:t.found}))); YEAR_META=yl; YEAR=new Set(yl.codes);
   try{ const o=JSON.parse(localStorage.getItem('birdmap:yearlist')||'null'); if(o&&o.asOf>yl.asOf) YEAR=new Set(o.codes); }catch(e){}
   let id=null; try{ id=localStorage.getItem('birdmap:region'); }catch(e){}
-  const hm=location.hash.match(/^#r=(\w+)/); if(hm) id=hm[1];
+  const hm=location.hash.match(/^#r=([\w-]+)/); if(hm) id=hm[1];
   await switchRegion(id||REGIONS[0].id);
   handleHash();
   if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
