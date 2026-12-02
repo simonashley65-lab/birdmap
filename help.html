@@ -32,6 +32,8 @@ a{color:var(--accent)}
 <label>eBird API key <input id="ykey" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:13px var(--font-mono)"></label>
 <label>Home area: town or postcode <span class="muted">(optional; a town or the first half of a postcode is enough)</span> <input id="yplace" placeholder="e.g. Stroud, Gloucestershire or GL5" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>
 <label>Show birds within <select id="ykm" style="padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option>50</option><option>75</option><option selected>100</option></select> km of home</label>
+<label>Trip base: hotel or town, anywhere in the world <span class="muted">(optional; adds a "Trip" area around it, using eBird)</span> <input id="ytrip" placeholder="e.g. Riu Tikida Palmeraie" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><span style="display:block;margin-top:6px">Trip area: within <select id="ytkm" style="padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"><option>25</option><option selected>50</option><option>75</option><option>100</option></select> km</span>
+<span id="tripfound" class="muted" style="display:block;font-size:12px;margin-top:4px"></span></label>
 <span><button type="submit" class="bm" style="border:0;cursor:pointer">Save and open Birdmap</button> <span id="ymsg" class="muted"></span></span>
 </form>
 <h2>2. Add to home screen</h2>
@@ -71,6 +73,11 @@ yname.value=ls('name'); ykey.value=ls('ebirdkey');
 const yplace=document.getElementById('yplace'), ykm=document.getElementById('ykm');
 let home=null; try{ home=JSON.parse(ls('homearea')||'null'); }catch(e){}
 if(home){ yplace.value=home.typed||home.place; ykm.value=String(home.km); }
+const ytrip=document.getElementById('ytrip'); let trip=null; try{ trip=JSON.parse(ls('tripbase')||'null'); }catch(e){}
+const ytkm=document.getElementById('ytkm');
+if(trip){ ytrip.value=trip.typed||trip.name; ytkm.value=String(trip.km||50); document.getElementById('tripfound').textContent='Saved as: '+(trip.found||trip.name); }
+// Looks up any address worldwide on OpenStreetMap's free Nominatim service
+async function findAnywhere(q){ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q='+encodeURIComponent(q)); const d=r.ok?await r.json():[]; const a=d[0]&&d[0].address||{}; return d[0]?{name:q.split(',')[0].trim(), found:d[0].display_name, lat:+d[0].lat, lon:+d[0].lon, cc:(a.country_code||'').toLowerCase(), country:a.country||''}:null; }
 // Looks the place up on postcodes.io (free UK postcode and place-name service)
 async function findPlace(q){
   const pc=q.replace(/\s+/g,'').toUpperCase(), P='https://api.postcodes.io';
@@ -97,6 +104,11 @@ document.getElementById('youform').addEventListener('submit',async e=>{ e.preven
     if(!p){ ymsg.textContent='Could not find "'+q+'". Try a nearby town or the first half of your postcode.'; return; }
     ls('homearea',JSON.stringify(Object.assign(p,{typed:q,km}))); ls('region','near');
   }
+  const tq=ytrip.value.trim();
+  if(!tq){ try{ localStorage.removeItem('birdmap:tripbase'); }catch(err){} }
+  else if(!trip||trip.typed!==tq||trip.km!==+ytkm.value||!trip.cc){ ymsg.textContent='Finding '+tq+'…'; let t=null; try{ t=await findAnywhere(tq); }catch(err){}
+    if(!t){ ymsg.textContent='Could not find "'+tq+'". Try adding the street or town, e.g. "Riad X, Marrakech".'; return; }
+    ls('tripbase',JSON.stringify(Object.assign(t,{typed:tq,km:+ytkm.value}))); ls('region','trip'); }
   ls('name',yname.value.trim()); ls('ebirdkey',k); location.href='index.html'; });
 document.getElementById('bmbg').href=bg; document.getElementById('bgcode').value=bg;
 document.getElementById('bmyl').href=yl; document.getElementById('ylcode').value=yl;
